@@ -1,4 +1,26 @@
-<!doctype html><html><head><meta charset=utf8><meta name=robots content="noindex,nofollow"><meta name=referrer content=no-referrer><title>育児めもるーの</title><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>body{margin:0}[hidden]{display:none!important}</style></head><body><script>
+<!doctype html><html><head><meta charset=utf8><meta name=robots content="noindex,nofollow"><meta name=referrer content=no-referrer><title>育児めもるーの</title><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>body{margin:0}[hidden]{display:none!important}#same button{width:100%;min-height:72px;margin:0 0 12px;border:0;border-radius:20px;background:var(--go);color:var(--goink);font-size:20px;font-weight:900;padding:10px}
+#same small{display:block;font-size:15px;font-weight:700}
+.kid .ago{font-size:20px!important;font-weight:900!important}
+#toast.big{font-size:22px;font-weight:900;flex-direction:column;align-items:stretch;gap:14px;text-align:center}
+#toast.big button{min-height:60px;font-size:20px}
+body{padding-top:env(safe-area-inset-top,0px)!important}
+body #tabs{top:auto;bottom:0;border-bottom:0;border-top:2px solid var(--line);padding:6px 10px calc(env(safe-area-inset-bottom,0px) + 6px);height:calc(58px + env(safe-area-inset-bottom,0px))}
+body #tabs{gap:2px;padding-left:4px;padding-right:4px;overflow:hidden}
+body #tabs button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:2px 0;font-size:11px;border-radius:14px;min-height:46px}
+body #tabs .ic{margin:0}
+body #bar{bottom:calc(58px + env(safe-area-inset-bottom,0px));padding-bottom:10px}
+body .page,body #gpage{top:0!important;bottom:calc(58px + env(safe-area-inset-bottom,0px))!important;padding-top:calc(12px + env(safe-area-inset-top,0px))}
+body main{padding-bottom:calc(264px + env(safe-area-inset-bottom,0px))}
+body #toast{bottom:calc(238px + env(safe-area-inset-bottom,0px))}
+header #both{display:block;width:auto;margin:0 0 8px auto;font-size:14px;min-height:40px;padding:4px 16px}
+.tiles{grid-template-columns:repeat(12,1fr)!important}
+.tiles button{grid-column:span 3;order:2}
+.tiles button[data-t=feed],.tiles button[data-t=diaper],.tiles button[data-t=sleep]{grid-column:span 4;order:0;min-height:78px;font-size:17px}
+.tiles button[data-t=temp],.tiles button[data-t=med]{grid-column:span 6;order:1;min-height:56px;font-size:18px;display:flex;justify-content:center;align-items:center;gap:8px}
+.tiles button[data-t=feed] svg,.tiles button[data-t=diaper] svg,.tiles button[data-t=sleep] svg{width:44px;height:44px}
+.tiles{margin-top:4px!important}
+#same button{margin-bottom:6px;min-height:64px}
+</style></head><body><script>
 /* 記録の置き場所(Apps Script)との受け渡し。置き場所の番号は招待用URLの # の後ろにあり、ここには書かない */
 (function(){
 var KEYS=['key','gifts','growth','kids','cache','outbox','who','logs'];
@@ -40,7 +62,7 @@ function call(fn,args,ok,ng){
 }
 function runner(ok,ng){
   var o={withSuccessHandler:function(f){return runner(f,ng)},withFailureHandler:function(f){return runner(ok,f)}};
-  ['sync','init','changeKey','readCheck'].forEach(function(n){o[n]=function(){call(n,[].slice.call(arguments),ok,ng)}});
+  ['sync','init','changeKey','readCheck','ask'].forEach(function(n){o[n]=function(){call(n,[].slice.call(arguments),ok,ng)}});
   return o
 }
 window.google={script:{get run(){return runner()}}};
@@ -106,6 +128,7 @@ h2{font-size:17px;font-weight:900;margin:20px 0 8px}
 #say{flex:1;border:2px solid var(--line);background:var(--card);border-radius:18px;padding:10px 14px;height:52px;font-size:16px}
 #mic::after{content:'押して話す';font-size:22px;font-weight:700}
 #mic.on::after{content:'もう一度押して終了'}
+#mic.busy::after{content:'AIが聞き取り中'}
 #bar form{flex-wrap:wrap}
 #say::placeholder{font-size:13px}
 #mic{width:100%;height:88px;border-radius:26px;order:-1;gap:12px;background:var(--go);color:var(--goink);padding:0;display:flex;justify-content:center;align-items:center;flex:none;border:4px solid var(--bg)}
@@ -135,11 +158,12 @@ textarea.in{height:84px;font-weight:500}
 </style>
 <header><div class="w">
 <div class="day"><button id="prev" aria-label="前の日">‹</button><h1 id="date"></h1><button id="next" aria-label="次の日">›</button></div>
-<div class="kids" id="kids"></div>
 <button id="both">ふたり一緒に記録する</button>
+<div class="kids" id="kids"></div>
 </div></header>
 <main class="w">
 <div id="runs"></div>
+<div id="same"></div>
 <div class="tiles" id="tiles"></div>
 <h2 id="lh">きょうの記録</h2>
 <div class="log" id="log"></div>
@@ -222,6 +246,7 @@ window.growth={list:()=>[...growth],onchange:null,
 const query=(from,to)=>({where:(f,op,v)=>op==='>='?query(v,to):query(from,v),
  onSnapshot:cb=>{const id=++n;subs.set(id,{from,to,cb});setTimeout(sync,0);return()=>subs.delete(id)}});
 const col={doc:id=>({set:async e=>push({op:'set',e}),delete:async()=>push({op:'del',id})}),where:(f,op,v)=>query(0,4102444800000).where(f,op,v)};
+window.askAI=(prompt,audio,text)=>new Promise((ok,ng)=>google.script.run.withSuccessHandler(ok).withFailureHandler(ng).ask(key,prompt,audio,text));
 window.readCheck=data=>new Promise((ok,ng)=>{const t=setTimeout(ng,60000);
  google.script.run.withSuccessHandler(r=>{clearTimeout(t);ok(r)}).withFailureHandler(e=>{clearTimeout(t);ng(e)}).readCheck(key,data)});
 window.changeKey=(oldKey,newKey)=>new Promise((ok,ng)=>{initing=true;
@@ -256,10 +281,11 @@ function mark(s){const E=[];
   for(const x of v)E.push({x,c})});
  E.sort((a,b)=>b.x.length-a.x.length);
  const after='(?=$|[\\s、,。・@]|くん|君|ちゃん|さん|は|が|に|の|も|と|で|\\d|ミルク|授乳|母乳|搾|右|左|みぎ|ミギ|ひだり|ヒダリ|おむつ|オムツ|おしっこ|オシッコ|うんち|ウンチ|うんこ|体温|熱|お薬|薬|くすり|ビタミン|シロップ|ねんね|寝|起き|ねた|おきた|お風呂|風呂|沐浴|散歩|お散歩|離乳食|メモ|今|いま|さっき|午前|午後|ふたり|両方|おっぱい)';
- const src=E.map(({x})=>x.length>2?RX(x):'(?<=^|[\\s、,。・と右左]|\\d|ml|分)'+RX(x)+after);
+ const src=E.map(({x})=>x.length>2?RX(x):'(?<=^|[\\s、,。・と右左時半]|\\d|ml|分|から)'+RX(x)+after);
  if(!src.length)return s;
  return s.replace(new RegExp(src.map(r=>'('+r+')').join('|'),'g'),(...m)=>'@'+E[m.slice(1,E.length+1).findIndex(g=>g!==undefined)].c)}
-function norm(s){return mark(s.normalize('NFKC').toLowerCase()).replace(new RegExp(['みんな|全員',...(kidList().length===2?['二人|ふたり|2人|両方とも|両方']:[]),...(kidList().length===3?['三人|さんにん|3人']:[])].join('|'),'g'),'@*')
+const HIRA=[['みるく','ミルク'],['ぼにゅう','母乳'],['じゅにゅう','授乳'],['りにゅうしょく','離乳食'],['たいおん','体温'],['おふろ','お風呂'],['もくよく','沐浴'],['さんぽ','散歩'],['めも','メモ']];
+function norm(s){return mark(HIRA.reduce((t,[a,b])=>t.split(a).join(b),s.normalize('NFKC').toLowerCase())).replace(new RegExp(['みんな|全員',...(kidList().length===2?['二人|ふたり|2人|両方とも|両方']:[]),...(kidList().length===3?['三人|さんにん|3人']:[])].join('|'),'g'),'@*')
  .replace(/(右|左|みぎ|ミギ|ひだり|ヒダリ)\s*(?:ご飯|ごはん|御飯)/g,(m,a)=>a+'5分')
  .replace(/(?:みぎ|ミギ)(?=\s*(?:\d|[〇零一二三四五六七八九十]|、|,|。|から|に|も|と|は|で|を|側|がわ|ひだり|ヒダリ|左|$))/g,'右')
  .replace(/(?:ひだり|ヒダリ)(?=\s*(?:\d|[〇零一二三四五六七八九十]|、|,|。|から|に|も|と|は|で|を|側|がわ|右|$))/g,'左')
@@ -402,12 +428,17 @@ function subDay(){const v=viewDay();if(v<addD(d0(Date.now()),-2))watch('old',v,a
 const nid=()=>crypto.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2);
 
 /* 操作 */
-function toast(msg,un){undo=un||null;$('toast').firstChild.textContent=msg;$('toast').lastChild.hidden=!un;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,8000)}
-function commit(list,msg,rm=[]){ // list: 保存後の記録
- if(batch){batch.push([list,msg,rm]);return}
+function toast(msg,un){undo=un||null;const big=!!(un&&window.voiceBig)&&!/消しました|直しました/.test(msg);if(un)window.voiceBig=false;$('toast').classList.toggle('big',big);$('toast').lastChild.textContent=big?'ちがう(消す)':'取り消す';$('toast').firstChild.textContent=msg;$('toast').lastChild.hidden=!un;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,big?20000:8000)}
+function commit(list,msg,rm=[]){
+ const near=list.flatMap(e=>e.type==='memo'||logs().has(e.id)?[]:all().filter(o=>o.kid===e.kid&&o.type===e.type&&!rm.includes(o.id)&&Math.abs(o.start-e.start)<10*MIN).slice(0,1));
+ if(near.length){msg+=' ／ 10分以内にも記録があります: '+near.map(o=>`${NAME[o.kid]} ${hm(o.start)} ${brief(o)}`).join('、');window.voiceBig=true} // list: 保存後の記録
  const before=[...list.map(e=>[e.id,logs().get(e.id)]),...rm.map(i=>[i,logs().get(i)])].map(([i,o])=>[i,o&&structuredClone(o)]);
  list.forEach(put);rm.forEach(del);
- toast(msg,()=>{before.forEach(([i,o])=>o?put(o):del(i));toast('元に戻しました')});
+ if(batch){batch.push([before,msg]);return}
+ undoToast(before,msg);
+}
+function undoToast(before,msg){
+ toast(msg,()=>{[...before].reverse().forEach(([i,o])=>o?put(o):del(i));toast('元に戻しました')});
 }
 const active=(k,t)=>all().filter(e=>e.kid===k&&e.live&&(!t||e.type===t)).sort((x,y)=>y.start-x.start)[0];
 const latest=(k,t)=>all().filter(e=>k.includes(e.kid)&&(!t||e.type===t)&&e.start<=Date.now()+MIN).sort((x,y)=>y.start-x.start||(y.made||0)-(x.made||0))[0];
@@ -429,7 +460,7 @@ function toMilk(ks,at){const out=stop(ks,'feed',at);if(out)form('feed',{ids:out.
 function apply(cmds){
  for(const c of cmds){const now=Date.now();let ks=c.kids||targets();
   // 名前を言わずに「左にします」「おわり」と言ったら、いま計っている子に当てる
-  if(!c.kids&&(c.op==='stop'||c.op==='toMilk'||(c.op==='start'&&c.type==='feed'&&!c.beg)||(c.op==='ask'&&c.side)||c.join)){const t=c.op==='stop'?c.type:'feed',run=KIDS.filter(k=>active(k,t)),mine=run.filter(k=>ks.includes(k));if(run.length)ks=mine.length?mine:run}
+  if(!c.kids&&(c.op==='stop'||c.op==='toMilk'||(c.op==='start'&&c.type==='feed'&&!c.beg)||(c.op==='ask'&&c.side)||c.join)){const run=KIDS.filter(k=>active(k,c.op==='stop'?c.type:'feed'));if(run.length)ks=run}
   if(c.op==='start')start(ks,c.type,c.side,c.at??now);
   else if(c.op==='stop'){const t=c.type||ks.map(k=>active(k)?.type).find(Boolean);stop(ks,t,c.at??now)}
   else if(c.op==='ask'){if(c.side&&(cmds.length>1||ks.some(k=>active(k,'feed'))))start(ks,'feed',c.side,now);else form('feed',{kids:[...new Set(cmds.filter(x=>x.op==='ask'&&!x.side).flatMap(x=>x.kids||targets()).concat(ks))]})}
@@ -447,14 +478,24 @@ function apply(cmds){
    commit(out,`${nm(ks)} ${brief(out[0])} ${hm(out[0].start)}`)}
  }}
 window.hear=(t,a)=>hear(t,a);
-function hear(txt,asked){txt=txt.trim();if(!txt)return;
- const r=FutagoParse.parse(txt,Date.now());
+/* 名前を言っていないとき、計っている子が1人だけなら決まる。それ以外は聞く */
+function needsKid(c){if(c.kids||KIDS.length<2)return false;
+ if(c.op==='stop'||c.op==='toMilk'||(c.op==='start'&&c.type==='feed'&&!c.beg)||(c.op==='ask'&&c.side)||c.join){const n=KIDS.filter(k=>active(k,c.op==='stop'?c.type:'feed')).length;return n>1||(!n&&c.op!=='stop')}
+ return true}
+function whichKid(txt,asked){const p=document.createElement('div');p.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:9998;background:var(--card,#fff);color:var(--ink,#222);border-radius:20px 20px 0 0;box-shadow:0 -4px 24px #0004;padding:20px 20px 40px;max-height:80vh;overflow:auto';document.body.appendChild(p);p.innerHTML=`<h2 style="margin:0 0 4px">どの子ですか？</h2><p class="sm">「${esc(txt)}」</p>`+
+ KIDS.map(k=>`<button class="save" data-wk="${esc(k)}" style="margin-top:8px">${esc(NAME[k])}</button>`).join('')+`<button class="save" data-wk="*" style="margin-top:8px">${KIDS.length===2?'ふたり':'みんな'}</button><button class="soft" data-wk="" style="width:100%;margin-top:8px">やめる</button>`;
+ p.onclick=e=>{const b=e.target.closest('[data-wk]');if(!b)return;p.remove();const id=b.dataset.wk;
+  if(!id){$('say').value=txt.replace(/\n/g,'、');return}hear(txt,asked,id==='*'?[...KIDS]:[id])}}
+function hear(txt,asked,pick){txt=txt.trim();if(!txt)return;
+ const lines=txt.split('\n'),got=lines.map(l=>FutagoParse.parse(l,Date.now())),r=got.flat(),bad=lines.filter((l,i)=>!got[i].length);
  /* 知らない漢字で始まっていたら、どの子かを一度だけ聞く */
  const unknown=!asked&&r.every(c=>!c.kids)&&window.unknownName?.(txt);
  if(unknown){$('say').value='';return window.askName(unknown,txt)}
- if(!r.length){$('say').value=txt;return toast(`「${txt}」は読み取れませんでした。言葉を直して「記録」を押してください`)}
- $('say').value='';if(r.length<2)return apply(r);
- batch=[];apply(r);const b=batch;batch=null;if(b.length)commit(b.flatMap(x=>x[0]),b.map(x=>x[1]).join('、'),b.flatMap(x=>x[2]))}
+ if(pick)r.forEach(c=>{if(needsKid(c))c.kids=pick});
+ else if(r.some(needsKid)){$('say').value='';return whichKid(txt,asked)}
+ if(!r.length){$('say').value=lines.join('、');return toast(`「${lines.join('、')}」は読み取れませんでした。言葉を直して「記録」を押してください`)}
+ $('say').value='';if(bad.length)setTimeout(()=>{if(!$('say').value)$('say').value=bad.join('、');const t=$('toast');if(t.hidden)toast(`「${bad.join('、')}」は読み取れませんでした`);else t.firstChild.textContent+=` ／「${bad.join('、')}」は読み取れませんでした`},0);if(r.length<2)return apply(r);
+ batch=[];apply(r);const b=batch;batch=null;if(b.length)undoToast(b.flatMap(x=>x[0]),b.map(x=>x[1]).join('、'))}
 
 /* 表示 */
 const br=e=>{let r=e.r||0,l=e.l||0;if(e.side){const x=(Date.now()-e.since)/MIN;e.side==='r'?r+=x:l+=x}return[r,l]};
@@ -481,13 +522,23 @@ function draw(){
  const all2=KIDS.length>2?'みんな':'ふたり';$('both').hidden=KIDS.length<2;$('both').className=cur()==='b'?'on':'';$('both').textContent=cur()==='b'?all2+'一緒に記録中':all2+'一緒に記録する';
  const R=L.filter(e=>e.live&&KIDS.includes(e.kid)).sort((x,y)=>x.kid<y.kid?-1:1);
  $('runs').innerHTML=R.map(e=>{const[r,l]=br(e),F=e.type==='feed';return`<div class="run" style="background:${kcol(e.kid)}"><div class="t"><span>${esc(NAME[e.kid])} ${T[e.type][0]}中<br><small>${hm(e.start)}から${F?`　左 ${dur(l)}　右 ${dur(r)}`:''}</small></span><b data-c="${e.id}"></b></div><div class="bs">${F?`<button data-r="l" data-id="${e.id}" class="${e.side==='l'?'on':''}">左</button><button data-r="r" data-id="${e.id}" class="${e.side==='r'?'on':''}">右</button><button data-r="m" data-id="${e.id}">ミルクへ</button>`:''}<button data-r="x" data-id="${e.id}">おわり</button></div></div>`}).join('');
- tick();
- const S=D.filter(e=>!e.live&&KIDS.includes(e.kid)&&(window.logFilter?.(e)??true)).sort((x,y)=>y.start-x.start||(x.kid<y.kid?-1:1));
+ tick();drawSame(today);
+ const S=D.filter(e=>!e.live&&KIDS.includes(e.kid)&&(window.logFilter?.(e)??true)).sort((x,y)=>y.start-x.start||(y.made||0)-(x.made||0)||(x.kid<y.kid?-1:1));
  $('lh').textContent=(today?'きょう':'この日')+'やったこと';
  $('log').innerHTML=S.map(e=>`<div class="e"><button data-o="${esc(e.id)}" aria-expanded="${open===e.id}"><time>${hm(e.start)}</time>${T[e.type]?.[1]||''}<b>${esc(brief(e))}</b><span class="chip" style="background:${kcol(e.kid)}">${esc(NAME[e.kid]||'')}</span></button>${open===e.id?`<div class="d"><button class="soft" data-ed="${esc(e.id)}">直す・消す</button></div>`:''}</div>`).join('')||(window.logFiltered?.()?'<div class="empty">この条件の記録はありません。</div>':'<div class="empty">まだ記録がありません。<br>ボタンか、下の欄で記録できます。</div>');
  $('demo').textContent=sample?'見本を閉じて、本番の記録に戻る':'見本の記録を見る';
  $('note').textContent=sample?'これは見本です。ここで押したり話したりしても、本番の記録には残りません。':{wait:'読み込み中です。',db:'記録は、共有用パスコードを知っている人どうしで共有されます。',local:'いまはこの端末の中だけに保存しています。',lost:'共有の接続が切れました。ページを開き直してください。'}[mode];
 }
+const lastFed=k=>all().filter(e=>e.kid===k&&e.type==='feed'&&!e.live).sort((x,y)=>y.start-x.start)[0];
+const sameList=()=>targets().map(k=>[k,lastFed(k)]).filter(([k,e])=>e&&['milk','pump','r','l','n'].some(f=>Math.round(e[f]||0)>0)&&!active(k,'feed'));
+function drawSame(today){const box=$('same');if(!box)return;const S=today?sameList():[];
+ box.innerHTML=S.length?`<button type="button" id="sameb">前と同じを記録<small>${S.map(([k,e])=>esc(NAME[k]+'　'+brief(e))).join('<br>')}</small></button>`:'';}
+let sameAt=0;
+function sameAgain(){const now=Date.now(),S=sameList();if(!S.length||now-sameAt<3000)return;sameAt=now;
+ const out=S.map(([k,e])=>{const x={id:nid(),kid:k,type:'feed',start:now,made:now};for(const f of['r','l','n','milk','pump'])if(e[f])x[f]=Math.round(e[f]);
+  const m=(x.r||0)+(x.l||0)+(x.n||0);if(m){x.start=now-m*MIN;x.end=now}return x});
+ window.voiceBig=true;commit(out,out.map(x=>`${NAME[x.kid]} ${brief(x)}`).join('、')+' を記録しました')}
+if($('same'))$('same').onclick=sameAgain;
 function tick(){for(const b of document.querySelectorAll('[data-c]')){const e=logs().get(b.dataset.c);if(e){const[r,l]=br(e);b.textContent=clock(e.type==='feed'?(r+l)*MIN:Date.now()-e.start)}}}
 
 /* 手で入れる画面 */
@@ -517,7 +568,7 @@ function save(){const n=i=>Math.max(0,+$(i)?.value||0),d={},ty=F.type,at=F.at??D
   if(!F.milkOnly&&d.r+d.l)d.end=at+(d.r+d.l)*MIN}
  if(ty==='diaper')d.poo=F.poo;if(ty==='temp'){d.temp=n('temp');if(d.temp<30||d.temp>45)return toast('体温の数字を確認してください')}
  if($('tx')){d.text=$('tx').value.trim();if(!d.text&&ty==='memo')return toast('メモを書いてください')}
- if($('en')){d.end=+new Date($('en').value);if(!(d.end>=at))return toast('おわった時刻が、はじめより前になっています')}
+ if($('en')){d.end=+new Date($('en').value);if(d.end<at&&at-d.end<6e4)d.end=at;if(!(d.end>=at))return toast('おわった時刻が、はじめより前になっています')}
  const out=F.ed?F.ed.map(e=>{const x={...e,...d,start:F.milkOnly?e.start:at};if(ty==='feed'&&!F.milkOnly&&Math.round(e.r||0)===d.r&&Math.round(e.l||0)===d.l){x.r=e.r||0;x.l=e.l||0;x.end=e.end?e.end+at-e.start:null}return x}):F.kids.map(k=>({id:nid(),kid:k,type:ty,start:at,made:Date.now(),...d}));
  const ks=F.kids;shut();commit(out,`${nm(ks)} ${brief(out[0])} ${hm(out[0].start)}`)}
 $('sheet').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const s=b.dataset;
@@ -541,47 +592,68 @@ $('log').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.datase
 const go=n=>{const v=addD(viewDay(),n);if(v>d0(Date.now()))return;day=v===d0(Date.now())?null:v;open=null;subDay();draw()};
 $('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);
 $('toast').lastChild.onclick=()=>{const u=undo;$('toast').hidden=true;u?.()};
-$('f').onsubmit=e=>{e.preventDefault();if(rec)return finish();hear($('say').value)};
-/* 声: 赤いボタンを押して始め、もう一度押すと記録する。使えない端末ではキーボードのマイク */
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-let rec=null,on=false,typed='',said=[],failed='',hush=0,stuck=0,empty=0;
+$('f').onsubmit=e=>{e.preventDefault();if(st==='rec')return finish();if(st!=='idle')return;const t=$('say').value.trim();
+ if(t&&window.askAI&&!FutagoParse.parse(t,Date.now()).length&&!window.unknownName?.(t))return sendAI('',t.slice(0,500));hear(t)};
+/* 声: 赤いボタンで録音し、もう一度押すと無料のAI(Gemini)が聞き取って記録の文にする */
+let typing=false,st='idle',rec=null,stream=null,limit=0,seq=0,kept=null;
 const keyboardMic=()=>{$('say').focus();toast('キーボードのマイクで話して、「記録」を押してください')};
-function finish(){if(!rec||!on)return;on=false;$('mic').classList.remove('on');rec.stop();stuck=setTimeout(done,3000)}
-/* 記録せずに止める。聞き取った言葉は欄に残る */
-function drop(){const r=rec;if(!r)return;rec=null;on=false;said=[];clearTimeout(hush);clearTimeout(stuck);$('mic').classList.remove('on');$('toast').hidden=true;try{r.abort()}catch{}
- if(!$('say').value)$('say').value=typed}
-function done(){const r=rec;if(!r)return;rec=null;on=false;clearTimeout(hush);clearTimeout(stuck);$('mic').classList.remove('on');
- /* iPhoneは終わりの合図が来ないことがある。前の聞き取りは必ず手放してから次を始める */
- try{r.abort()}catch{}
- const text=said.join(' ').trim();said=[];
- if(text){$('say').value=text;hear(text)}
- else{$('say').value=typed;if(failed)keyboardMic();
- else toast('聞き取れませんでした。続くときは画面を開き直してください')}}
-function quiet(){clearTimeout(hush);hush=setTimeout(finish,60000)}
-function listen(){
- const r=new SR(),began=Date.now(),before=said.slice();let parts=[];rec=r;r.lang='ja-JP';r.interimResults=true;r.continuous=true;
- r.onresult=e=>{if(rec!==r)return;parts=[];
-  for(let i=0;i<e.results.length;i++){const t=e.results[i][0].transcript.trim(),p=parts[parts.length-1];
-   /* Androidは同じ言葉を伸ばして何度も返すことがあるので、伸びた分は差し替える */
-   if(p!==undefined&&t.startsWith(p))parts[parts.length-1]=t;else if(t)parts.push(t)}
-  said=before.concat(parts);$('say').value=said.join(' ');if(on)quiet()};
- r.onerror=e=>{if(e.error!=='no-speech'&&e.error!=='aborted')failed=e.error};
- /* 黙っていると端末が勝手に閉じるので、もう一度押すまでは開き直す。すぐ閉じるのが続いたらやめる */
- r.onend=()=>{if(rec!==r)return;
-  if(on&&!failed){empty=!parts.length&&Date.now()-began<1000?empty+1:0;
-   if(empty<3){try{listen();return}catch{failed='start'}}}
-  done()};
- r.start()}
+const canRec=()=>!!(window.askAI&&window.MediaRecorder&&window.OfflineAudioContext&&navigator.mediaDevices?.getUserMedia);
+const retry=document.createElement('button');retry.type='button';retry.className='soft';retry.textContent='もう一度AIに送る';retry.style.cssText='width:100%;order:-2';retry.hidden=true;$('f').appendChild(retry);
+const state=v=>{st=v;$('mic').classList.toggle('on',v==='rec');$('mic').classList.toggle('busy',v==='send')};
+const release=()=>{clearTimeout(limit);stream?.getTracks().forEach(t=>t.stop());stream=null};
+/* 記録せずに止める */
+function drop(){if(st==='idle')return;seq++;const r=rec;rec=null;state('idle');try{r?.stop()}catch{}release();$('toast').hidden=true}
+function finish(){if(st!=='rec')return;state('send');const m=seq;setTimeout(()=>{if(m===seq&&st==='send'){drop();toast('録音を処理できませんでした。もう一度押してください')}},15000);toast('AIが聞き取っています…');try{rec.stop()}catch{drop();toast('録音できませんでした。もう一度押してください')}}
+/* AIに渡す指示。名前はこの端末の登録内容から作るので、公開する画面には名前が入らない */
+const aiPrompt=()=>['あなたは赤ちゃんの育児記録の聞き取り係です。話された(または入力された)内容を、決まった短い文に直してください。',
+ '子どもの名前: '+window.KIDLIST.map(k=>`「${k.kana||k.name}」(聞こえ方の例: ${[k.name,k.alias,...(k.more||[])].filter(Boolean).join('、')})`).join(' / '),
+ '二人ともは「ふたり」。名前は必ず上の「」の中の書き方にする。',
+ '1つの出来事を1行にする。名前を言っていれば行に書き、言っていなければ書かない。推測で名前や数字を足さない。',
+ '時刻は言われたとおり「14時30分」「30分前」「今から」の形で行の先頭に書く。言っていなければ書かない。',
+ '文の例: ミルク80 / 右5分 左10分 / 左開始 / おわり / おしっこ / うんち / ねんね / 起きた / 散歩 / 散歩 おわり / 体温36.8 / お風呂 / お薬 ビタミンK2 / 離乳食 おかゆ小さじ2 / メモ ほっぺが赤い / 14時に直して / ミルク 取り消して',
+ '記録に関係ない声や無音なら lines は空にする。',
+ '返事はJSONだけ: {"lines":["1行ずつ"]}'].join('\n').slice(0,4000);
+const WHY={nokey:'AIの鍵が入っていません',busy:'AIが混んでいます(無料の上限)',fetch:'AIを呼ぶ許可がありません',time:'AIの返事がありません',net:'電波かサーバーの不調で送れません'};
+function sendAI(audio,text){const mine=++seq;typing=!!text;state('send');retry.hidden=true;kept=null;toast(audio?'AIが聞き取っています…':'AIが読み取っています…');
+ let over=false;const t=setTimeout(()=>end({error:'time'}),40000);
+ const end=r=>{if(over)return;over=true;clearTimeout(t);if(mine!==seq)return;state('idle');$('toast').hidden=true;
+  if(r.lines&&r.lines.length){const typed=text?'':$('say').value;window.voiceBig=true;hear(r.lines.join('\n'));setTimeout(()=>{window.voiceBig=false},0);if(typed)$('say').value=typed;return}
+  if(text)return hear(text);
+  if(r.lines)return toast('聞き取れませんでした。もう一度赤いボタンを押してください');
+  if(r.error==='key')return toast('共有用パスコードを確認してください');
+  kept=audio;retry.hidden=false;toast((WHY[r.error]||'AIでエラーが出ました('+r.error+')')+'。「もう一度AIに送る」を押してください')};
+ window.askAI(aiPrompt(),audio,text).then(end,()=>end({error:'net'}))}
+/* 録音をAIが読める形(16kHz・1chのWAV)にする */
+async function wav(blob){
+ const a=await new OfflineAudioContext(1,1,16000).decodeAudioData(await blob.arrayBuffer()),d=a.getChannelData(0);
+ if(d.length<4800)return'';
+ const b=new DataView(new ArrayBuffer(44+d.length*2)),w=(o,s)=>[...s].forEach((c,i)=>b.setUint8(o+i,c.charCodeAt(0)));
+ w(0,'RIFF');b.setUint32(4,36+d.length*2,true);w(8,'WAVEfmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);b.setUint32(24,16000,true);b.setUint32(28,32000,true);b.setUint16(32,2,true);b.setUint16(34,16,true);w(36,'data');b.setUint32(40,d.length*2,true);
+ for(let i=0;i<d.length;i++)b.setInt16(44+i*2,Math.max(-1,Math.min(1,d[i]))*32767,true);
+ const u=new Uint8Array(b.buffer);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));
+ return btoa(s)}
+async function listen(){const mine=++seq;state('start');retry.hidden=true;kept=null;
+ try{const s=await navigator.mediaDevices.getUserMedia({audio:true});
+  if(mine!==seq)return s.getTracks().forEach(t=>t.stop());
+  stream=s;const r=new MediaRecorder(s),chunks=[];rec=r;
+  r.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  r.onstop=async()=>{if(mine!==seq)return;rec=null;release();state('send');
+   let audio;try{audio=await wav(new Blob(chunks,{type:r.mimeType}))}catch{audio=null}
+   if(mine!==seq)return;
+   if(!audio){state('idle');return toast(audio===''?'短すぎます。話してからもう一度押してください':'録音を変換できませんでした。キーボードで入力してください')}
+   sendAI(audio,'')};
+  r.start();state('rec');limit=setTimeout(finish,30000);toast('聞いています。もう一度赤いボタンを押すと記録します')}
+ catch{if(mine!==seq)return;release();rec=null;state('idle');keyboardMic()}}
 $('mic').onclick=()=>{
- if(!SR)return keyboardMic();
- if(on)return finish();
- if(rec)return;
- said=[];failed='';empty=0;on=true;typed=$('say').value;
- try{listen()}catch{rec=null;on=false;return keyboardMic()}
- $('mic').classList.add('on');$('say').value='';quiet();toast('聞いています。もう一度赤いボタンを押すと記録します')};
-document.addEventListener('visibilitychange',()=>{if(document.hidden)drop()});
-document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#tabs'))drop()},true);
-$('say').addEventListener('input',drop);
+ if(!canRec())return keyboardMic();
+ if(st==='rec')return finish();
+ if(st!=='idle')return;
+ listen()};
+retry.onclick=()=>{if(kept&&st==='idle')sendAI(kept,'')};
+const stopRec=()=>{if(st==='rec'||st==='start')drop()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopRec()});
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#tabs'))stopRec()},true);
+$('say').addEventListener('input',()=>{retry.hidden=true;kept=null;if(st!=='send'||typing)drop()});
 /* 見本 */
 function mk(){fake=new Map();const now=Date.now(),z=d0(now),add=(k,type,ago,d={})=>{const s=now-ago*MIN,id='s'+fake.size;if(d.len){d.end=s+d.len*MIN;delete d.len}fake.set(id,{id,kid:k,type,start:s,made:s,...d})};
  add('a','feed',95,{r:10,l:10,milk:60,len:20});add('u','feed',70,{milk:80});add('a','diaper',68);add('u','diaper',66,{poo:true});add('a','sleep',205,{len:85});add('u','sleep',200,{len:95});add('a','temp',225,{temp:36.8});add('u','temp',224,{temp:36.6});
@@ -723,12 +795,17 @@ function close(){seq++;unsub?.();unsub=null;range='';view=null;$('spage').hidden
 function open(v){view=v;const t=d0(Date.now());day=t;const d=new Date(t);month=+new Date(d.getFullYear(),d.getMonth(),1,6);
  $('spage').hidden=false;load();render();$('spage').scrollTop=0}
 function load(){
- if(view==='sum'){if(mode==='day')need(day,addD(day,1));else{const d=new Date(month);need(month,+new Date(d.getFullYear(),d.getMonth()+1,1,6))}}
+ if(view==='sum'){if(mode==='day')need(addD(day,-7),addD(day,1));else{const d=new Date(month);need(month,+new Date(d.getFullYear(),d.getMonth()+1,1,6))}}
  else if(view==='graph')need(addD(d0(Date.now()),1-span),addD(d0(Date.now()),1))}
 
 const head=t=>`<div class="hd"><h2>${t}</h2></div>`;
 const seg=(a,cur,attr)=>`<div class="seg">${a.map(([v,n])=>`<button data-${attr}="${v}" class="${String(v)===String(cur)?'on':''}">${n}</button>`).join('')}</div>`;
 
+function weekAvg(){const end=day>=d0(Date.now())?addD(day,-1):day,days=[...Array(7)].map((_,i)=>addD(end,i-6));
+ const rows=KIDS.map(k=>days.map(x=>total(k,x)).filter(v=>v.feed||v.diaper||v.sleep||v.milk));
+ const av=(i,key)=>rows[i].length?rows[i].reduce((a,v)=>a+v[key],0)/rows[i].length:null;
+ return`<h2>1週間の平均（1日あたり）</h2><p class="sm">${mdw(days[0])}〜${mdw(days[6])}の、記録がある日の平均。小児科で見せられます。</p><table><tr><th></th>${KIDS.map(k=>`<th>${esc(NAME[k])}</th>`).join('')}</tr>`+
+  ITEMS.filter(x=>x[1]!=='temp').map(([n,key,f])=>`<tr><td>${n}</td>${KIDS.map((k,i)=>{const v=av(i,key);return`<td>${v==null?'－':f(key==='breast'||key==='sleep'||key==='milk'?Math.round(v):Math.round(v*10)/10)}</td>`}).join('')}</tr>`).join('')+'</table>'}
 function summary(){
  if(!KIDS.includes(kid))kid=KIDS[0];
  let h=head('月次・日次')+seg([['day','日ごと'],['month','月ごと']],mode,'m');
@@ -736,7 +813,7 @@ function summary(){
   h+=`<div class="mv"><button data-s="prev">‹</button><span>${mdw(day)}</span><button data-s="next">›</button></div>`;
   if(!ready)return h+WAIT;
   const T=Object.fromEntries(KIDS.map(k=>[k,total(k,day)]));
-  h+=`<table><tr><th></th>${KIDS.map(k=>`<th>${esc(NAME[k])}</th>`).join('')}</tr>${ITEMS.map(([n,key,f])=>`<tr><td>${n}</td>${KIDS.map(k=>`<td>${f(T[k][key])}</td>`).join('')}</tr>`).join('')}</table>`;
+  h+=`<table><tr><th></th>${KIDS.map(k=>`<th>${esc(NAME[k])}</th>`).join('')}</tr>${ITEMS.map(([n,key,f])=>`<tr><td>${n}</td>${KIDS.map(k=>`<td>${f(T[k][key])}</td>`).join('')}</tr>`).join('')}</table>`+weekAvg();
  }else{
   const d=new Date(month),t=d0(Date.now());
   h+=`<div class="mv"><button data-s="prev">‹</button><span>${d.getFullYear()}年${d.getMonth()+1}月</span><button data-s="next">›</button></div>`+kidSeg(kid,'k');
@@ -790,16 +867,26 @@ function lines(id,title,unit,key){
  const last=KIDS.map(k=>{const g=L.filter(z=>z.kid===k).at(-1);return g?`${esc(NAME[k])} ${g[key]}${unit}`:''}).filter(Boolean).join('／');
  return`<h2>${title}（${unit}）</h2>${legend()}<p class="tip" id="${id}">最新: ${last}</p><svg class="ch" viewBox="0 0 340 150" role="img" aria-label="${title}の折れ線グラフ">${s}</svg>`}
 function graph(){tips={};
- return head('グラフ')+lines('gw','体重','kg','weight')+lines('gh','身長','cm','height')+lines('gd','頭囲','cm','head')+
- `<div style="margin-top:22px">${seg([[7,'7日'],[14,'14日'],[30,'30日']],span,'n')}</div>`+
- (ready?temps()+bars('bm','ミルク・搾母乳の量','ml','milk')+bars('bf','授乳の回数','回','feed')+bars('bb','母乳の時間','分','breast')+bars('bp','うんちの回数','回','poo')+bars('bd','おむつの回数','回','diaper'):WAIT)}
+ return head('グラフ')+'<button class="soft" data-tab="sum" style="width:100%;margin-bottom:10px">表で見る(月次・日次)</button>'+`<div>${seg([[7,'7日'],[14,'14日'],[30,'30日']],span,'n')}</div>`+
+ (ready?bars('bm','ミルク・搾母乳の量','ml','milk')+bars('bf','授乳の回数','回','feed')+bars('bb','母乳の時間','分','breast')+bars('bs','ねんねの時間','分','sleep')+bars('bp','うんちの回数','回','poo')+bars('bd','おむつの回数','回','diaper')+temps():WAIT)+
+ '<div style="margin-top:22px"></div>'+lines('gw','体重','kg','weight')+lines('gh','身長','cm','height')+lines('gd','頭囲','cm','head')}
 
 /* 健診 */
 let editing=null,ek='a',formG=false;
 const gl=g=>[g.weight&&'体重 '+wt(g.weight,isG(g.kid,g.date))+(isG(g.kid,g.date)?'g':'kg'),g.height&&'身長 '+g.height+'cm',g.head&&'頭囲 '+g.head+'cm',g.chest&&'胸囲 '+g.chest+'cm'].filter(Boolean).join('　');
-function checkList(){editing=null;const L=window.growth.list().filter(g=>KIDS.includes(g.kid)).sort((a,b)=>b.date.localeCompare(a.date)||a.kid.localeCompare(b.kid));
+const VACS=['B型肝炎','ロタウイルス','小児用肺炎球菌','五種混合','BCG','麻しん風しん','水ぼうそう','おたふくかぜ','日本脳炎'];
+const vacList=()=>window.growth.list().filter(g=>g.vac&&KIDS.includes(g.kid)).sort((a,b)=>b.date.localeCompare(a.date));
+const vacHtml=()=>'<h2>予防接種</h2><button class="soft" style="width:100%;margin:0 0 10px" data-s="vac">予定・記録を足す</button>'+
+ (vacList().map(g=>`<button class="gi" data-vid="${esc(g.id)}"><b>${g.date.replace(/-/g,'/')}　${esc(NAME[g.kid])}${g.date>ymd(new Date())?'　予定':''}</b><span>${esc(g.vac)}</span></button>`).join('')||'<div class="empty">まだありません。</div>');
+function vacForm(g){editing=g||null;ek=g?g.kid:ek;if(!KIDS.includes(ek))ek=KIDS[0];
+ $('sbody').innerHTML=head('予防接種')+kidSeg(ek,'e')+`<div class="row"><label for="vd">日にち（先の日は予定）</label><input class="in" id="vd" type="date" value="${esc(g?g.date:ymd(new Date()))}"></div>`+
+  `<div class="row"><label for="vn">ワクチンの名前</label><input class="in" id="vn" list="vl" maxlength="60" value="${esc(g?.vac)}"><datalist id="vl">${VACS.map(v=>`<option value="${v}">`).join('')}</datalist></div>`+
+  `<p id="cerr" role="alert" style="color:var(--go);font-weight:700"></p><button class="save" data-s="vsave">保存する</button><button class="soft" style="width:100%;margin-top:8px" data-s="back">戻る</button>${g?'<button class="soft" style="width:100%;margin-top:8px" data-s="del">この記録を消す</button>':''}`}
+function vacSave(){const date=$('vd').value,vac=$('vn').value.trim();if(!date||!vac){$('cerr').textContent='日にちとワクチンの名前を入れてください';return}
+ window.growth.put({id:editing?.id||Date.now().toString(36)+Math.random().toString(36).slice(2),kid:ek,date,weight:0,height:0,head:0,chest:0,vac});checkList()}
+function checkList(){editing=null;const L=window.growth.list().filter(g=>!g.vac&&KIDS.includes(g.kid)).sort((a,b)=>b.date.localeCompare(a.date)||a.kid.localeCompare(b.kid));
  $('sbody').innerHTML=head('健診の記録')+`<button class="save" data-s="photo" style="margin:0 0 8px">写真から読み取る</button><button class="soft" style="width:100%;margin:0 0 14px" data-s="new">手で入力する</button>`+
- (L.map(g=>`<button class="gi" data-id="${esc(g.id)}"><b>${g.date.replace(/-/g,'/')}　${esc(NAME[g.kid])}</b><span>${esc(gl(g))}</span></button>`).join('')||'<div class="empty">まだ記録がありません。</div>')}
+ (L.map(g=>`<button class="gi" data-id="${esc(g.id)}"><b>${g.date.replace(/-/g,'/')}　${esc(NAME[g.kid])}</b><span>${esc(gl(g))}</span></button>`).join('')||'<div class="empty">まだ記録がありません。</div>')+vacHtml()}
 function checkForm(g,read){editing=g||null;ek=g?g.kid:ek;if(!KIDS.includes(ek))ek=KIDS[0];const f=g||read;
  formG=isG(ek,f?f.date:ymd(new Date()));
  const row=(id,label,val,step)=>`<div class="row"><label for="${id}">${label}</label><input class="in" id="${id}" type="number" inputmode="decimal" min="0" step="${step}" value="${val||''}"></div>`;
@@ -809,7 +896,7 @@ function checkForm(g,read){editing=g||null;ek=g?g.kid:ek;if(!KIDS.includes(ek))e
  `<p id="cerr" role="alert" style="color:var(--go);font-weight:700"></p><button class="save" data-s="save">保存する</button><button class="soft" style="width:100%;margin-top:8px" data-s="back">戻る</button>${g?'<button class="soft" style="width:100%;margin-top:8px" data-s="del">この記録を消す</button>':''}`}
 const weightLabel=()=>formG?'体重（g）　例 3250':'体重（kg）　例 5.25';
 /* 子や日付を変えたら、体重の単位を合わせる */
-function unit(){const g=isG(ek,$('cd').value);if(g===formG)return;const v=Number($('cw').value);formG=g;
+function unit(){if(!$('cd'))return;const g=isG(ek,$('cd').value);if(g===formG)return;const v=Number($('cw').value);formG=g;
  if(v&&(g?v<40:v>=300))$('cw').value=g?Math.round(v*1000):v/1000;$('cw').step=g?1:.001;$('cw').previousElementSibling.textContent=weightLabel()}
 function checkSave(){unit();const n=i=>Math.max(0,Number($(i).value)||0);
  const g={id:editing?.id||Date.now().toString(36)+Math.random().toString(36).slice(2),kid:ek,date:$('cd').value,weight:formG?n('cw')/1000:n('cw'),height:n('ch'),head:n('cc'),chest:n('cb')};
@@ -853,7 +940,7 @@ $('pfile').onchange=$('cfile').onchange=function(){const f=this.files[0];if(!f||
  pic.src=url};
 function render(){if(view==='sum')$('sbody').innerHTML=summary();else if(view==='graph')$('sbody').innerHTML=graph()}
 $('sbody').addEventListener('change',e=>{if(view==='check'&&$('cd')&&e.target.id==='cd')unit()});
-$('sbody').onclick=e=>{const tip=e.target.closest('[data-tip]');if(tip){$(tip.dataset.to).textContent=tips[tip.dataset.tip];return}
+$('sbody').onclick=e=>{const tb=e.target.closest('[data-tab]');if(tb)return goTab(tb.dataset.tab);const tip=e.target.closest('[data-tip]');if(tip){$(tip.dataset.to).textContent=tips[tip.dataset.tip];return}
  const b=e.target.closest('button');if(!b)return;const s=b.dataset;
  if(s.s==='close')return close();
  if(view==='acc'){if(s.s==='change')changePass(b);else if(s.s?.startsWith('k'))kidAct(b);return}
@@ -862,6 +949,7 @@ $('sbody').onclick=e=>{const tip=e.target.closest('[data-tip]');if(tip){$(tip.da
   else if(s.s==='new')checkForm();else if(s.s==='save')checkSave();else if(s.s==='back'){seq++;checkList()}
   else if(s.s==='del'){if(s.sure){window.growth.del(editing.id);checkList()}else{b.dataset.sure=1;b.textContent='もう一度押すと消します'}}
   else if(s.e){ek=s.e;for(const x of b.parentNode.children)x.classList.toggle('on',x===b);unit()}
+  else if(s.s==='vac')vacForm();else if(s.s==='vsave')vacSave();else if(s.vid)vacForm(window.growth.list().find(g=>g.id===s.vid));
   else if(s.id)checkForm(window.growth.list().find(g=>g.id===s.id));return}
  if(s.m)mode=s.m;else if(s.k)kid=s.k;else if(s.n)span=+s.n;
  else if(s.day){mode='day';day=+s.day}
@@ -928,7 +1016,7 @@ async function changePass(btn){const o=$('pold').value,n=$('pnew').value,msg=t=>
  if(r.ok){for(const i of['pold','pnew','pnew2']){$(i).value='';$(i).type='password'}$('psee').checked=false;dirty=false;return msg('登録できました。ほかのスマホにも新しいパスコードを入れてください。')}
  msg({key:'今のパスコードがちがいます',wait:'まちがいが続いたので、10分ほど待ってください',short:'新しいパスコードは8～50文字にしてください'}[r.error]||'変更できたか確認できませんでした。電波を確かめて、開き直してください。')}
 const nav=document.createElement('nav');nav.id='tabs';
-nav.innerHTML='<button data-v="top" class="on"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 11L12 3l10 8z" fill="#e8476f"/><path d="M5 11h14v10H5z" fill="#f9bd4f"/><path d="M10 21v-6h4v6z" fill="#fff"/></svg>トップ</button><button data-v="graph"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="12" width="4.5" height="9" rx="1.5" fill="#2a78d6"/><rect x="9.8" y="7" width="4.5" height="14" rx="1.5" fill="#eb6834"/><rect x="16.6" y="3" width="4.5" height="18" rx="1.5" fill="#1baf7a"/></svg>グラフ</button><button data-v="sum"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" fill="#fff" stroke="#e8476f" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="#e8476f" stroke-width="2" stroke-linecap="round"/><circle cx="8" cy="15" r="1.6" fill="#e8476f"/><circle cx="13" cy="15" r="1.6" fill="#e8476f"/></svg>月次・日次</button><button data-v="check"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6" fill="#1baf7a"/><path d="M12 6.5v11M6.5 12h11" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></svg>健診</button><button data-v="gift"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="18" height="12" rx="2" fill="#f5a623"/><rect x="2" y="7" width="20" height="4" rx="1.5" fill="#f9bd4f"/><path d="M12 7v14" stroke="#e8476f" stroke-width="2.6"/><path d="M12 7C6 7 5 2 9 3c2 .5 3 4 3 4s1-3.5 3-4c4-1 3 4-3 4z" fill="#e8476f"/></svg>ご祝儀</button><button data-v="acc"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="5" fill="#8a6fd1"/><path d="M3 22a9 8 0 0 1 18 0z" fill="#8a6fd1"/></svg>アカウント</button>';
+nav.innerHTML='<button data-v="top" class="on"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 11L12 3l10 8z" fill="#e8476f"/><path d="M5 11h14v10H5z" fill="#f9bd4f"/><path d="M10 21v-6h4v6z" fill="#fff"/></svg>トップ</button><button data-v="graph"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="12" width="4.5" height="9" rx="1.5" fill="#2a78d6"/><rect x="9.8" y="7" width="4.5" height="14" rx="1.5" fill="#eb6834"/><rect x="16.6" y="3" width="4.5" height="18" rx="1.5" fill="#1baf7a"/></svg>グラフ</button><button data-v="check"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6" fill="#1baf7a"/><path d="M12 6.5v11M6.5 12h11" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></svg>健診</button><button data-v="more"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.6" fill="#8a7aa5"/><circle cx="12" cy="12" r="2.6" fill="#8a7aa5"/><circle cx="19" cy="12" r="2.6" fill="#8a7aa5"/></svg>その他</button>';
 document.body.prepend(nav);
 /* 書きかけがあるときは、移動の前に聞く */
 let dirty=false;
@@ -936,12 +1024,13 @@ for(const t of ['input','change'])addEventListener(t,e=>{if(e.target.closest?.('
 addEventListener('click',e=>{if(e.target.closest?.('[data-g=new],[data-g=back],[data-id],[data-s=new],[data-s=photo],[data-s=kup],[data-s=knew],[data-s=kdel]'))dirty=false},true);
 function goTab(v){if(dirty&&['spage','gpage'].some(i=>!$(i).hidden&&$(i).querySelector('input,textarea'))&&!confirm('入力中の内容は消えます。移動しますか？'))return;
  dirty=false;close();window.closeGifts();
- for(const b of nav.children)b.classList.toggle('on',b.dataset.v===v);
+ const tab={sum:'graph',gift:'more',acc:'more'}[v]||v;for(const b of nav.children)b.classList.toggle('on',b.dataset.v===tab);
  const on=nav.querySelector('.on');if(on){if(on.offsetLeft<nav.scrollLeft)nav.scrollLeft=on.offsetLeft-10;else if(on.offsetLeft+on.offsetWidth>nav.scrollLeft+nav.clientWidth)nav.scrollLeft=on.offsetLeft+on.offsetWidth-nav.clientWidth+10}
  if(v==='gift')window.openGifts();
  else if(v==='sum'||v==='graph')open(v);
  else if(v==='check'){view='check';$('spage').hidden=false;checkList();$('spage').scrollTop=0}
  else if(v==='acc'){view='acc';$('spage').hidden=false;accountPage();$('spage').scrollTop=0}
+ else if(v==='more'){view='more';$('spage').hidden=false;$('sbody').innerHTML=head('その他')+[['gift','ご祝儀・お返し'],['acc','アカウント(暗い画面・招待・お子さん)'],['sum','月次・日次の表']].map(([k,n])=>`<button class="soft" data-tab="${k}" style="width:100%;min-height:64px;font-size:18px;margin-bottom:10px">${n}</button>`).join('');$('spage').scrollTop=0}
  else scrollTo(0,0)}
 window.goTab=goTab;
 nav.onclick=e=>{const b=e.target.closest('[data-v]');if(b)goTab(b.dataset.v)};
@@ -968,7 +1057,7 @@ window.askName=(word,txt)=>{asker.innerHTML=`<h2 style="margin:0 0 4px">「${esc
  window.KIDLIST.map(k=>`<button class="save" data-nk="${esc(k.id)}" style="margin-top:8px">${esc(k.kana||k.name)}</button>`).join('')+'<button class="soft" data-nk="" style="width:100%;margin-top:8px">子どもの名前ではない</button><button class="soft" data-nk="x" style="width:100%;margin-top:8px">やめる</button>';
  asker.hidden=false;
  asker.onclick=e=>{const b=e.target.closest('[data-nk]');if(!b)return;asker.hidden=true;const id=b.dataset.nk;
-  if(id==='x'){$('say').value=txt;return}
+  if(id==='x'){$('say').value=txt.replace(/\n/g,'、');return}
   const k=window.KIDLIST.find(x=>x.id===id);if(k)window.saveKid({...k,alias:[k.alias,word].filter(Boolean).join('、').slice(0,100)});
   window.hear(txt,true)}};
 window.growth.onchange=()=>{if(view==='graph')render();else if(view==='check'&&$('sbody').querySelector('[data-s="new"]'))checkList()};
