@@ -12,6 +12,8 @@ if(id){try{localStorage.setItem('api',id)}catch(e){}
   /* ホーム画面に追加しても番号が残るように、アドレスに付けたままにする */
   if(location.hash!=='#'+id)history.replaceState(null,'',location.pathname+'#'+id)}
 window.APP_ID=id;
+function night(){var h=new Date().getHours(),d=document.documentElement;if(!d)return;if(h>=19||h<6)d.setAttribute('data-theme','dark');else d.removeAttribute('data-theme')}
+night();setInterval(night,60000);document.addEventListener('visibilitychange',night);
 addEventListener('hashchange',function(){if(location.hash!=='#'+window.APP_ID)location.reload()});
 if(!id)addEventListener('DOMContentLoaded',function(){
   var p=document.createElement('div');p.id='nolink';
@@ -42,7 +44,7 @@ window.google={script:{get run(){return runner()}}};
 --card:light-dark(#f7f4fb,#20243d);--line:light-dark(#e4ddee,#373c5e);
 --k0:light-dark(#bfe3ff,#24527a);--k1:light-dark(#ffd0b0,#7a4426);--k2:light-dark(#c4efd9,#1f5c43);--k3:light-dark(#ffe7a6,#6b5310);--k4:light-dark(#ffd3e6,#6e2c4d);--k5:light-dark(#dccff7,#44337a);
 --a:light-dark(#bfe3ff,#24527a);--a2:light-dark(#12639c,#9ad4ff);--u:light-dark(#ffd0b0,#7a4426);--u2:light-dark(#a8470d,#ffc49d);
---go:light-dark(#e8466f,#ff7d9d);--goink:light-dark(#fff,#2b0b16)}
+--go:light-dark(#d35400,#e8690b);--goink:light-dark(#fff,#1f0d00)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{background:var(--bg);color:var(--ink);font:500 16px/1.5 "Zen Maru Gothic","Noto Sans CJK JP","Hiragino Maru Gothic ProN",sans-serif;overflow-x:clip;padding-bottom:calc(200px + env(safe-area-inset-bottom,0px))}
