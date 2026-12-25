@@ -45,7 +45,7 @@ window.google={script:{get run(){return runner()}}};
 --go:light-dark(#e8466f,#ff7d9d);--goink:light-dark(#fff,#2b0b16)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{background:var(--bg);color:var(--ink);font:500 16px/1.5 "Zen Maru Gothic","Noto Sans CJK JP","Hiragino Maru Gothic ProN",sans-serif;overflow-x:clip;padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}
+body{background:var(--bg);color:var(--ink);font:500 16px/1.5 "Zen Maru Gothic","Noto Sans CJK JP","Hiragino Maru Gothic ProN",sans-serif;overflow-x:clip;padding-bottom:calc(200px + env(safe-area-inset-bottom,0px))}
 button,input,textarea{font:inherit;color:inherit}
 button{border:0;background:none;cursor:pointer;min-height:44px;border-radius:16px;padding:6px 12px}
 :focus-visible{outline:3px solid var(--go);outline-offset:2px}
@@ -91,11 +91,14 @@ h2{font-size:17px;font-weight:900;margin:20px 0 8px}
 #bar{position:fixed;inset:auto 0 0;background:var(--bg);border-top:2px solid var(--line);padding-block:10px calc(10px + env(safe-area-inset-bottom,0px));z-index:3}
 #bar form{display:flex;gap:8px;align-items:center}
 #say{flex:1;border:2px solid var(--line);background:var(--card);border-radius:18px;padding:10px 14px;height:52px;font-size:16px}
-#mic{width:68px;height:68px;border-radius:50%;background:var(--go);color:var(--goink);padding:0;margin-top:-26px;display:grid;place-items:center;flex:none;border:4px solid var(--bg)}
-#mic svg{width:32px;height:32px}
+#mic::after{content:'押して話す';font-size:22px;font-weight:700}
+#mic.on::after{content:'もう一度押して終了'}
+#bar form{flex-wrap:wrap}
+#mic{width:100%;height:88px;border-radius:26px;order:-1;gap:12px;background:var(--go);color:var(--goink);padding:0;display:flex;justify-content:center;align-items:center;flex:none;border:4px solid var(--bg)}
+#mic svg{width:42px;height:42px}
 #mic.on{background:var(--ink);color:var(--bg)}
 #send{background:var(--ink);color:var(--bg);font-weight:700;height:52px}
-#toast{position:fixed;left:16px;right:16px;bottom:calc(104px + env(safe-area-inset-bottom,0px));max-width:608px;margin:auto;background:var(--ink);color:var(--bg);border-radius:18px;padding:10px 16px;display:flex;gap:10px;align-items:center;z-index:9;font-weight:700}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(180px + env(safe-area-inset-bottom,0px));max-width:608px;margin:auto;background:var(--ink);color:var(--bg);border-radius:18px;padding:10px 16px;display:flex;gap:10px;align-items:center;z-index:9;font-weight:700}
 #toast span{flex:1}#toast button{text-decoration:underline;flex:none}
 #veil{position:fixed;inset:0;background:#0008;z-index:5}
 #sheet{position:fixed;inset:auto 0 0;max-width:640px;margin:auto;background:var(--bg);border-radius:28px 28px 0 0;z-index:6;padding:16px max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));max-height:92%;overflow:auto}
@@ -114,7 +117,7 @@ textarea.in{height:84px;font-weight:500}
 .save{width:100%;background:var(--go);color:var(--goink);font-weight:900;font-size:18px;min-height:56px;margin-top:16px}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .or{text-align:center;color:var(--sub);margin:14px 0 0;font-size:14px}
-@media(prefers-reduced-motion:no-preference){#mic.on{animation:p 1s infinite alternate}@keyframes p{to{transform:scale(1.1)}}}
+@media(prefers-reduced-motion:no-preference){#mic.on{animation:p 1s infinite alternate}@keyframes p{to{transform:scale(1.03)}}}
 </style>
 <header><div class="w">
 <div class="day"><button id="prev" aria-label="前の日">‹</button><h1 id="date"></h1><button id="next" aria-label="次の日">›</button></div>
@@ -440,13 +443,13 @@ function hear(txt,asked){txt=txt.trim();if(!txt)return;
 /* 表示 */
 const br=e=>{let r=e.r||0,l=e.l||0;if(e.side){const x=(Date.now()-e.since)/MIN;e.side==='r'?r+=x:l+=x}return[r,l]};
 function brief(e){
- if(e.type==='feed'){const[r,l]=br(e),b=[];if(r>=.5)b.push('右'+dur(r));if(l>=.5)b.push('左'+dur(l));if(e.n)b.push(dur(e.n));if(!b.length&&e.hint)b.push(e.hint);if(!b.length&&e.live)b.push(dur(0));const a=[];if(b.length)a.push('母乳 '+b.join(' '));if(e.pump)a.push(`搾母乳 ${e.pump}ml`);if(e.milk)a.push(`ミルク ${e.milk}ml`);return a.join('　')||'授乳'}
+ if(e.type==='feed'){const[r,l]=br(e),b=[];if(l>=.5)b.push('左'+dur(l));if(r>=.5)b.push('右'+dur(r));if(e.n)b.push(dur(e.n));if(!b.length&&e.hint)b.push(e.hint);if(!b.length&&e.live)b.push(dur(0));const a=[];if(b.length)a.push('母乳 '+b.join(' '));if(e.pump)a.push(`搾母乳 ${e.pump}ml`);if(e.milk)a.push(`ミルク ${e.milk}ml`);return a.join('　')||'授乳'}
  if(e.type==='diaper')return e.poo?'おしっこ・うんち':'おしっこ';
  if(e.type==='sleep'||e.type==='walk')return T[e.type][0]+(e.end?' '+dur((e.end-e.start)/MIN):'');
  if(e.type==='food')return e.text||'離乳食';if(e.type==='temp')return '体温 '+Number(e.temp).toFixed(1)+'℃';
  return e.type==='memo'?e.text||'メモ':T[e.type][0]}
 function detail(e){const r=[['はじめ',hm(e.start)]];if(e.end)r.push(['おわり',hm(e.end)]);
- if(e.type==='feed'){const[a,b]=br(e);if(a>=.5)r.push(['右',dur(a)]);if(b>=.5)r.push(['左',dur(b)]);if(e.n)r.push(['母乳',dur(e.n)]);if(e.hint&&a+b<.5)r.push(['母乳',e.hint]);if(e.pump)r.push(['搾母乳',e.pump+'ml']);if(e.milk)r.push(['ミルク',e.milk+'ml'])}
+ if(e.type==='feed'){const[a,b]=br(e);if(b>=.5)r.push(['左',dur(b)]);if(a>=.5)r.push(['右',dur(a)]);if(e.n)r.push(['母乳',dur(e.n)]);if(e.hint&&a+b<.5)r.push(['母乳',e.hint]);if(e.pump)r.push(['搾母乳',e.pump+'ml']);if(e.milk)r.push(['ミルク',e.milk+'ml'])}
  if(e.type==='diaper')r.push(['中身',e.poo?'おしっことうんち':'おしっこのみ']);
  if(e.type==='temp')r.push(['体温',Number(e.temp).toFixed(1)+'℃']);if(e.text)r.push([e.type==='food'?'食べたもの':'メモ',e.text]);
  return r.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}
@@ -460,7 +463,7 @@ function draw(){
   return`<button class="kid ${cur()===k||cur()==='b'?'on':''}" style="background:${kcol(k)}" data-k="${k}" aria-pressed="${cur()===k||cur()==='b'}"><span class="n">${esc(NAME[k])}</span><small>${window.age?.(k)||""}</small><span class="ago">${!today?'':!f?'授乳の記録なし':f.live?'授乳中':'授乳から '+dur((now-f.start)/MIN)}</span><small>ミルク ${sum('feed',e=>(e.milk||0)+(e.pump||0))}ml<br>母乳 ${dur(bm)}<br>おむつ ${sum('diaper',()=>1)}回（うんち ${sum('diaper',e=>e.poo?1:0)}）</small></button>`}).join('');
  const all2=KIDS.length>2?'みんな':'ふたり';$('both').hidden=KIDS.length<2;$('both').className=cur()==='b'?'on':'';$('both').textContent=cur()==='b'?all2+'一緒に記録中':all2+'一緒に記録する';
  const R=L.filter(e=>e.live&&KIDS.includes(e.kid)).sort((x,y)=>x.kid<y.kid?-1:1);
- $('runs').innerHTML=R.map(e=>{const[r,l]=br(e),F=e.type==='feed';return`<div class="run" style="background:${kcol(e.kid)}"><div class="t"><span>${esc(NAME[e.kid])} ${T[e.type][0]}中<br><small>${hm(e.start)}から${F?`　右 ${dur(r)}　左 ${dur(l)}`:''}</small></span><b data-c="${e.id}"></b></div><div class="bs">${F?`<button data-r="r" data-id="${e.id}" class="${e.side==='r'?'on':''}">右</button><button data-r="l" data-id="${e.id}" class="${e.side==='l'?'on':''}">左</button><button data-r="m" data-id="${e.id}">ミルクへ</button>`:''}<button data-r="x" data-id="${e.id}">おわり</button></div></div>`}).join('');
+ $('runs').innerHTML=R.map(e=>{const[r,l]=br(e),F=e.type==='feed';return`<div class="run" style="background:${kcol(e.kid)}"><div class="t"><span>${esc(NAME[e.kid])} ${T[e.type][0]}中<br><small>${hm(e.start)}から${F?`　左 ${dur(l)}　右 ${dur(r)}`:''}</small></span><b data-c="${e.id}"></b></div><div class="bs">${F?`<button data-r="l" data-id="${e.id}" class="${e.side==='l'?'on':''}">左</button><button data-r="r" data-id="${e.id}" class="${e.side==='r'?'on':''}">右</button><button data-r="m" data-id="${e.id}">ミルクへ</button>`:''}<button data-r="x" data-id="${e.id}">おわり</button></div></div>`}).join('');
  tick();
  const S=D.filter(e=>!e.live&&KIDS.includes(e.kid)&&(window.logFilter?.(e)??true)).sort((x,y)=>y.start-x.start||(x.kid<y.kid?-1:1));
  $('lh').textContent=(today?'きょう':'この日')+'やったこと';
@@ -481,7 +484,7 @@ function form(type,o={}){
  let b='';
  if(type==='feed'){const v=k=>Math.round(e?.[k]||0);
   if(o.milk)b=step('milk','ミルク（ml）',v('milk'),'ml',10);
-  else b=(ed?'':`<div class="row big seg"><button data-go="r" style="background:var(--go);color:var(--goink)">右から計る</button><button data-go="l" style="background:var(--go);color:var(--goink)">左から計る</button></div><p class="or">または、終わったあとにまとめて入れる</p>`)+`<div class="g2">${step('r','右（分）',v('r'),'分',5)}${step('l','左（分）',v('l'),'分',5)}${step('milk','ミルク（ml）',v('milk'),'ml',10)}${step('pump','搾母乳（ml）',v('pump'),'ml',10)}</div>`+time}
+  else b=(ed?'':`<div class="row big seg"><button data-go="l" style="background:var(--go);color:var(--goink)">左から計る</button><button data-go="r" style="background:var(--go);color:var(--goink)">右から計る</button></div><p class="or">または、終わったあとにまとめて入れる</p>`)+`<div class="g2">${step('l','左（分）',v('l'),'分',5)}${step('r','右（分）',v('r'),'分',5)}${step('milk','ミルク（ml）',v('milk'),'ml',10)}${step('pump','搾母乳（ml）',v('pump'),'ml',10)}</div>`+time}
  else if(type==='diaper')b=time+`<div class="row big seg">${ed?`<button data-poo="0" class="${F.poo?'':'on'}">おしっこのみ</button><button data-poo="1" class="${F.poo?'on':''}">うんちも</button>`:`<button data-now="0" style="background:var(--a)">おしっこのみ</button><button data-now="1" style="background:var(--u)">うんちも</button>`}</div>`;
  else if(span)b=dflt+time+`<div class="row"><label for="en">おわった時刻</label><input class="in" id="en" type="datetime-local" value="${loc(e?.end??now)}"></div>`;
  else if(type==='temp')b=step('temp','体温（℃）',e?.temp??36.8,'℃',.1,.1)+time;
@@ -493,7 +496,7 @@ function form(type,o={}){
 }
 const shut=()=>{$('sheet').hidden=$('veil').hidden=true;F=null};
 function save(){const n=i=>Math.max(0,+$(i)?.value||0),d={},ty=F.type,at=F.at??Date.now();
- if(ty==='feed'){for(const k of F.milkOnly?['milk']:['r','l','milk','pump'])d[k]=n(k);if(!F.milkOnly&&!F.ed&&!(d.r+d.l+d.milk+d.pump))return toast('右・左の分か、ミルクの量を入れてください');
+ if(ty==='feed'){for(const k of F.milkOnly?['milk']:['r','l','milk','pump'])d[k]=n(k);if(!F.milkOnly&&!F.ed&&!(d.r+d.l+d.milk+d.pump))return toast('左・右の分か、ミルクの量を入れてください');
   if(!F.milkOnly&&d.r+d.l)d.end=at+(d.r+d.l)*MIN}
  if(ty==='diaper')d.poo=F.poo;if(ty==='temp'){d.temp=n('temp');if(d.temp<30||d.temp>45)return toast('体温の数字を確認してください')}
  if($('tx')){d.text=$('tx').value.trim();if(!d.text&&ty==='memo')return toast('メモを書いてください')}
