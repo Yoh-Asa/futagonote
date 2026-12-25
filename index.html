@@ -255,7 +255,7 @@ function mark(s){const E=[];
   (k.more||[]).forEach(x=>v.add(x));
   for(const x of v)E.push({x,c})});
  E.sort((a,b)=>b.x.length-a.x.length);
- const after='(?=$|[\\s、,。・@]|くん|君|ちゃん|さん|は|が|に|の|も|と|で|\\d|ミルク|授乳|母乳|搾|右|左|みぎ|ミギ|ひだり|ヒダリ|おむつ|オムツ|おしっこ|オシッコ|うんち|ウンチ|うんこ|体温|熱|ねんね|寝|起き|ねた|おきた|お風呂|風呂|沐浴|散歩|お散歩|離乳食|メモ|今|いま|さっき|午前|午後|ふたり|両方|おっぱい)';
+ const after='(?=$|[\\s、,。・@]|くん|君|ちゃん|さん|は|が|に|の|も|と|で|\\d|ミルク|授乳|母乳|搾|右|左|みぎ|ミギ|ひだり|ヒダリ|おむつ|オムツ|おしっこ|オシッコ|うんち|ウンチ|うんこ|体温|熱|お薬|薬|くすり|ビタミン|シロップ|ねんね|寝|起き|ねた|おきた|お風呂|風呂|沐浴|散歩|お散歩|離乳食|メモ|今|いま|さっき|午前|午後|ふたり|両方|おっぱい)';
  const src=E.map(({x})=>x.length>2?RX(x):'(?<=^|[\\s、,。・と右左]|\\d|ml|分)'+RX(x)+after);
  if(!src.length)return s;
  return s.replace(new RegExp(src.map(r=>'('+r+')').join('|'),'g'),(...m)=>'@'+E[m.slice(1,E.length+1).findIndex(g=>g!==undefined)].c)}
@@ -279,7 +279,7 @@ function when(m,now,after){let h=+m[2],mi=m[3]?30:+(m[4]||m[5]||0),c=[];if(h>24|
  for(const x of hs)for(const d of[-1,0,1]){const t=new Date(now);t.setDate(t.getDate()+d);t.setHours(x,mi,0,0);c.push(+t)}
  if(after!=null){c=c.filter(t=>t>=after);return Math.min(...c)}
  c=c.filter(t=>t<=now+MIN);return Math.max(...c)}
-const typeOf=s=>/^[、。\s]*メモ/.test(s)?'memo':/離乳食|食べ/.test(s)?'food':/おむつ|おしっこ|うんち/.test(s)?'diaper':/授乳|母乳|ミルク/.test(s)?'feed':/ねんね|寝|起き|ねた|おきた/.test(s)?'sleep':/散歩/.test(s)?'walk':/体温|熱|\d\d度|\d\d\.\d/.test(s)?'temp':/風呂|沐浴/.test(s)?'bath':/右|左/.test(s)?'feed':/メモ/.test(s)?'memo':null;
+const typeOf=s=>/^[、。\s]*メモ/.test(s)?'memo':/薬|くすり|ビタミン|k2|シロップ/.test(s)?'med':/離乳食|食べ/.test(s)?'food':/おむつ|おしっこ|うんち/.test(s)?'diaper':/授乳|母乳|ミルク/.test(s)?'feed':/ねんね|寝|起き|ねた|おきた/.test(s)?'sleep':/散歩/.test(s)?'walk':/体温|熱|\d\d度|\d\d\.\d/.test(s)?'temp':/風呂|沐浴/.test(s)?'bath':/右|左/.test(s)?'feed':/メモ/.test(s)?'memo':null;
 function one(s,now,kids){
  const raw=s;let type=typeOf(s),at=null,end=null,temp=null,m;
  const base=kids?{kids}:{};
@@ -295,6 +295,7 @@ function one(s,now,kids){
  const fin=/終わ|終了|おわ|おしまい|ストップ/.test(s),beg=/開始|始め|はじめ|スタート|今から|いまから/.test(s);
  if(type==='temp')return add({temp});
  if(type==='bath')return add();
+ if(type==='med'){const t=s.replace(/@[a-z*]/gi,'').replace(/今から|いまから|さっき|お薬|おくすり|くすり|(?<![一-龠])薬(?![一-龠])/g,'').replace(/を?(?:飲|の)(?:ま)?(?:せ)?(?:まし)?(?:た|だ|んだ)|あげ(?:まし)?た/g,'').replace(/^[、。\s　はをのにも]+|[、。\s　はをのにも]+$/g,'');return add({text:t.replace(/k(?=2)/g,'K')})}
  if(type==='diaper')return add({poo:/うんち/.test(s)&&!/うんち(は|が)?(な|無)|おしっこ(のみ|だけ)/.test(s)});
  if(type==='food'){const t=s.replace(/離乳食(?:[はにをで](?=[、\s一-龠ァ-ヶお]))?|を?食べ(させ)?(まし)?た?|あげ(まし)?た/g,'').replace(/^[、。\s]+|[、。\s]+$/g,'');return add({text:t})}
  if(type==='sleep'||type==='walk'){
@@ -362,6 +363,7 @@ walk:['お散歩',sv('<path d="M6 17h26a13 12 0 0 1-26 0z" fill="#f28b9f"/><path
 food:['離乳食',sv('<path d="M5 19h30a15 15 0 0 1-30 0z" fill="#7cc6a4"/><ellipse cx="20" cy="19" rx="15" ry="4" fill="#fff3d6"/><path d="M26 17l8-12" stroke="#e8a33d" stroke-width="3" stroke-linecap="round"/>')],
 temp:['体温',sv('<path d="M15 7a5 5 0 0 1 10 0v16a8 8 0 1 1-10 0z" fill="#fff" stroke="#8a7aa5" stroke-width="2"/><circle cx="20" cy="29" r="5" fill="#e8466f"/><path d="M20 28V13" stroke="#e8466f" stroke-width="3" stroke-linecap="round"/>')],
 bath:['お風呂',sv('<path d="M4 20h32v4a11 11 0 0 1-11 11H15A11 11 0 0 1 4 24z" fill="#7cc6f2"/><circle cx="12" cy="17" r="5" fill="#dff3ff"/><circle cx="20" cy="14" r="6" fill="#fff" stroke="#bfe3ff"/><circle cx="28" cy="17" r="4" fill="#dff3ff"/>')],
+med:['お薬',sv('<g transform="rotate(-45 20 20)"><rect x="5" y="13" width="30" height="14" rx="7" fill="#fff" stroke="#8a7aa5" stroke-width="2"/><path d="M20 13h8a7 7 0 0 1 0 14h-8z" fill="#f28b50"/></g>')],
 memo:['メモ',sv('<rect x="7" y="5" width="24" height="30" rx="4" fill="#fff" stroke="#8a7aa5" stroke-width="2"/><path d="M13 14h12M13 20h12M13 26h7" stroke="#b9aed0" stroke-width="2.4" stroke-linecap="round"/><path d="M24 31l9-11 4 3-9 11-5 1z" fill="#ffcf4d"/>')]};
 const face=(c,h)=>`<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="6" cy="26" r="4" fill="#f6c7a4"/><circle cx="42" cy="26" r="4" fill="#f6c7a4"/><circle cx="24" cy="25" r="19" fill="#ffdcc0"/>${h}<circle cx="17" cy="26" r="2.2" fill="#3b2f4a"/><circle cx="31" cy="26" r="2.2" fill="#3b2f4a"/><circle cx="12" cy="31" r="3" fill="#ffab9c"/><circle cx="36" cy="31" r="3" fill="#ffab9c"/><path d="M20 32q4 4 8 0" fill="none" stroke="#3b2f4a" stroke-width="2" stroke-linecap="round"/></svg>`;
 const FACE={a:face('','<path d="M6 21a18 18 0 0 1 36 0q-9-3-18-9-6 7-18 9z" fill="#5a3d2e"/>'),u:face('','<path d="M22 8q-4-7 3-7 5 2 0 6 6-2 5 3" fill="none" stroke="#5a3d2e" stroke-width="3" stroke-linecap="round"/>')};
@@ -460,12 +462,13 @@ function brief(e){
  if(e.type==='feed'){const[r,l]=br(e),b=[];if(l>=.5)b.push('左'+dur(l));if(r>=.5)b.push('右'+dur(r));if(e.n)b.push(dur(e.n));if(!b.length&&e.hint)b.push(e.hint);if(!b.length&&e.live)b.push(dur(0));const a=[];if(b.length)a.push('母乳 '+b.join(' '));if(e.pump)a.push(`搾母乳 ${e.pump}ml`);if(e.milk)a.push(`ミルク ${e.milk}ml`);return a.join('　')||'授乳'}
  if(e.type==='diaper')return e.poo?'おしっこ・うんち':'おしっこ';
  if(e.type==='sleep'||e.type==='walk')return T[e.type][0]+(e.end?' '+dur((e.end-e.start)/MIN):'');
+ if(e.type==='med')return 'お薬'+(e.text?' '+e.text:'');
  if(e.type==='food')return e.text||'離乳食';if(e.type==='temp')return '体温 '+Number(e.temp).toFixed(1)+'℃';
  return e.type==='memo'?e.text||'メモ':T[e.type][0]}
 function detail(e){const r=[['はじめ',hm(e.start)]];if(e.end)r.push(['おわり',hm(e.end)]);
  if(e.type==='feed'){const[a,b]=br(e);if(b>=.5)r.push(['左',dur(b)]);if(a>=.5)r.push(['右',dur(a)]);if(e.n)r.push(['母乳',dur(e.n)]);if(e.hint&&a+b<.5)r.push(['母乳',e.hint]);if(e.pump)r.push(['搾母乳',e.pump+'ml']);if(e.milk)r.push(['ミルク',e.milk+'ml'])}
  if(e.type==='diaper')r.push(['中身',e.poo?'おしっことうんち':'おしっこのみ']);
- if(e.type==='temp')r.push(['体温',Number(e.temp).toFixed(1)+'℃']);if(e.text)r.push([e.type==='food'?'食べたもの':'メモ',e.text]);
+ if(e.type==='temp')r.push(['体温',Number(e.temp).toFixed(1)+'℃']);if(e.text)r.push([e.type==='food'?'食べたもの':e.type==='med'?'お薬':'メモ',e.text]);
  return r.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}
 function draw(){
  const now=Date.now(),v=viewDay(),end=addD(v,1),today=v===d0(now),L=all(),dt=new Date(v);
@@ -503,7 +506,7 @@ function form(type,o={}){
  else if(span)b=dflt+time+`<div class="row"><label for="en">おわった時刻</label><input class="in" id="en" type="datetime-local" value="${loc(e?.end??now)}"></div>`;
  else if(type==='temp')b=step('temp','体温（℃）',e?.temp??36.8,'℃',.1,.1)+time;
  else if(type==='bath')b=time;
- else b=`<div class="row"><label for="tx">${type==='food'?'食べたもの・メモ':'メモ'}</label><textarea class="in" id="tx" maxlength="1000">${esc(e?.text)}</textarea></div>`+time;
+ else b=`<div class="row"><label for="tx">${type==='food'?'食べたもの・メモ':type==='med'?'お薬の名前・メモ':'メモ'}</label><textarea class="in" id="tx" maxlength="1000">${esc(e?.text)}</textarea></div>`+time;
  $('sheet').innerHTML=`<div class="hd"><h2 id="st">${o.milk?'足したミルク':T[type][0]}${ed&&!o.milk?'を直す':''}</h2><button data-x="1">閉じる</button></div>${ed?`<div>${esc(nm(F.kids))}</div>`:`<div class="row seg">${[...KIDS.map(k=>[k,esc(NAME[k])]),...(KIDS.length>1?[['b',KIDS.length>2?'みんな':'ふたり']]:[])].map(([k,n])=>`<button data-w="${k}" class="${(F.kids.length>1?'b':F.kids[0])===k?'on':''}">${n}</button>`).join('')}</div>`}${b}${type==='diaper'&&!ed?'':'<button class="save" data-save="1">保存する</button>'}${ed&&!o.milk?'<button class="soft" style="width:100%;margin-top:8px" data-del="1">この記録を消す</button>':''}`;
  $('sheet').hidden=$('veil').hidden=false;$('sheet').scrollTop=0;
  $('at')?.addEventListener('input',()=>{F.at=+new Date($('at').value)||null;$('sheet').querySelectorAll('[data-ago]').forEach(x=>x.classList.remove('on'))});
@@ -941,7 +944,7 @@ function goTab(v){if(dirty&&['spage','gpage'].some(i=>!$(i).hidden&&$(i).querySe
 window.goTab=goTab;
 nav.onclick=e=>{const b=e.target.closest('[data-v]');if(b)goTab(b.dataset.v)};
 /* きょうやったことの絞り込み(子ども・項目) */
-const TYPES=[['all','すべて'],['feed','授乳'],['diaper','おむつ'],['sleep','ねんね'],['walk','お散歩'],['food','離乳食'],['temp','体温'],['bath','お風呂'],['memo','メモ']];
+const TYPES=[['all','すべて'],['feed','授乳'],['diaper','おむつ'],['sleep','ねんね'],['walk','お散歩'],['food','離乳食'],['temp','体温'],['bath','お風呂'],['med','お薬'],['memo','メモ']];
 let fk='all',ft='all';
 const fbox=document.createElement('div');$('log').before(fbox);
 function filters(){if(fk!=='all'&&!KIDS.includes(fk))fk='all';
@@ -956,8 +959,8 @@ filters();
 const asker=document.createElement('div');asker.hidden=true;
 asker.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:12;background:var(--bg);border-top:3px solid var(--go);border-radius:24px 24px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom,0px))';
 document.body.append(asker);
-const NOTNAME=/^[右左授母搾体熱散離風沐寝起今午朝昼夕夜深全二三両弟兄終開修訂直取消削間変昨先次前後半分時約]/;
-window.unknownName=t=>{const m=t.normalize('NFKC').match(/^([\u4e00-\u9fff々]{1,6})(?:くん|君|ちゃん)?(?=[\s、,。]|ミルク|授乳|母乳|右|左|みぎ|ひだり|おむつ|おしっこ|うんち|体温|ねんね|お風呂|散歩|離乳食)/);
+const NOTNAME=/^[薬右左授母搾体熱散離風沐寝起今午朝昼夕夜深全二三両弟兄終開修訂直取消削間変昨先次前後半分時約]/;
+window.unknownName=t=>{const m=t.normalize('NFKC').match(/^([\u4e00-\u9fff々]{1,6})(?:くん|君|ちゃん)?(?=[\s、,。]|ミルク|授乳|母乳|右|左|みぎ|ひだり|おむつ|おしっこ|うんち|体温|ねんね|お風呂|散歩|離乳食|お薬|薬|くすり|ビタミン)/);
  return m&&window.KIDLIST&&window.KIDLIST.length>1&&!NOTNAME.test(m[1])?m[1]:null};
 window.askName=(word,txt)=>{asker.innerHTML=`<h2 style="margin:0 0 4px">「${esc(word)}」はどの子ですか？</h2><p class="sm">一度選ぶと、次からは聞きません。</p>`+
  window.KIDLIST.map(k=>`<button class="save" data-nk="${esc(k.id)}" style="margin-top:8px">${esc(k.kana||k.name)}</button>`).join('')+'<button class="soft" data-nk="" style="width:100%;margin-top:8px">子どもの名前ではない</button><button class="soft" data-nk="x" style="width:100%;margin-top:8px">やめる</button>';
