@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=robots content="noindex,nofollow"><meta name=referrer content=no-referrer><title>ふたごノート</title><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>body{margin:0}[hidden]{display:none!important}</style></head><body><script>
+<!doctype html><html><head><meta charset=utf8><meta name=robots content="noindex,nofollow"><meta name=referrer content=no-referrer><title>育児めもるーの</title><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>body{margin:0}[hidden]{display:none!important}</style></head><body><script>
 /* 記録の置き場所(Apps Script)との受け渡し。置き場所の番号は招待用URLの # の後ろにあり、ここには書かない */
 (function(){
 var KEYS=['key','gifts','growth','kids','cache','outbox','who','logs'];
@@ -33,7 +33,7 @@ function runner(ok,ng){
 window.google={script:{get run(){return runner()}}};
 })();
 </script>
-<title>ふたごノート</title>
+<title>育児めもるーの</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
@@ -94,6 +94,7 @@ h2{font-size:17px;font-weight:900;margin:20px 0 8px}
 #mic::after{content:'押して話す';font-size:22px;font-weight:700}
 #mic.on::after{content:'もう一度押して終了'}
 #bar form{flex-wrap:wrap}
+#say::placeholder{font-size:13px}
 #mic{width:100%;height:88px;border-radius:26px;order:-1;gap:12px;background:var(--go);color:var(--goink);padding:0;display:flex;justify-content:center;align-items:center;flex:none;border:4px solid var(--bg)}
 #mic svg{width:42px;height:42px}
 #mic.on{background:var(--ink);color:var(--bg)}
@@ -134,7 +135,7 @@ textarea.in{height:84px;font-weight:500}
 </main>
 <div id="toast" role="status" hidden><span></span><button>取り消す</button></div>
 <div id="bar"><form class="w" id="f"><button type="button" id="mic" aria-label="声で記録(押して開始・もう一度押して終了)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
-<input id="say" autocomplete="off" aria-label="ことばで記録" placeholder="例 右5分、ミルク80"><button id="send">記録</button></form></div>
+<input id="say" autocomplete="off" aria-label="ことばで記録" placeholder="(いまから or 時間)(名前)(内容)"><button id="send">記録</button></form></div>
 <div id="veil" hidden></div><div id="sheet" role="dialog" aria-modal="true" aria-labelledby="st" hidden></div>
 <div id="lock" hidden><form class="w" id="lf"><h2 id="lt">共有用パスコード</h2><p id="lm"></p><input class="in" id="lk" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="50" aria-label="共有用パスコード"><div id="lk2w" hidden><p>確認のため、もう一度入れてください。</p><input class="in" id="lk2" type="password" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="50" aria-label="共有用パスコード(確認)"></div><label class="see"><input type="checkbox" id="lsee">入力した文字を表示する</label><button class="save">決定</button></form></div>
 <style>#lock{position:fixed;inset:0;background:var(--bg);z-index:20;padding-top:60px;overflow:auto}#lock .in{width:100%;box-sizing:border-box}.see{display:flex;gap:10px;align-items:center;font-weight:700;margin:12px 0}.see input{width:24px;height:24px;flex:none}</style>
@@ -162,7 +163,7 @@ window.KIDS=[];window.NAME={};window.birth={};window.KIDLIST=[];let kidsJson='';
 function applyKids(list){if(!list.length)return;const j=JSON.stringify(list);if(j===kidsJson)return;kidsJson=j;
  window.KIDLIST=list;const KIDS=window.KIDS,NAME=window.NAME;KIDS.length=0;for(const k in NAME)delete NAME[k];
  for(const k of list){KIDS.push(k.id);NAME[k.id]=k.kana||k.name;window.birth[k.id]=k.birth}
- const say_=el('say');if(say_)say_.placeholder='例 '+list[0].name+'、ミルク80';
+ const say_=el('say');if(say_)say_.placeholder='(いまから or 時間)(名前)(内容)';
  window.kidsChanged?.()}
 function mergeKids(base,ops){let list=base?[...base]:null;
  for(const o of ops){if(o.op==='kidInit'){list=list||o.list}
