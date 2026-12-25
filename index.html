@@ -12,7 +12,18 @@ if(id){try{localStorage.setItem('api',id)}catch(e){}
   /* ホーム画面に追加しても番号が残るように、アドレスに付けたままにする */
   if(location.hash!=='#'+id)history.replaceState(null,'',location.pathname+'#'+id)}
 window.APP_ID=id;
-function night(){var h=new Date().getHours(),d=document.documentElement;if(!d)return;if(h>=19||h<6)d.setAttribute('data-theme','dark');else d.removeAttribute('data-theme')}
+function mode(){var v={};try{v=JSON.parse(localStorage.getItem('nightmode'))||{}}catch(e){}
+  return{m:v.m==='off'||v.m==='always'?v.m:'time',s:/^\d\d:\d\d$/.test(v.s)?v.s:'19:00',e:/^\d\d:\d\d$/.test(v.e)?v.e:'06:00'}}
+function night(){var d=document.documentElement;if(!d)return;var v=mode(),n=new Date(),t=('0'+n.getHours()).slice(-2)+':'+('0'+n.getMinutes()).slice(-2);
+  if(v.m==='always'||v.m==='time'&&(v.s<=v.e?t>=v.s&&t<v.e:t>=v.s||t<v.e))d.setAttribute('data-theme','dark');
+  else if(v.m==='off')d.setAttribute('data-theme','light');else d.removeAttribute('data-theme')}
+window.nightHtml=function(){var v=mode(),r=function(k,l){return'<label style="display:inline-flex;align-items:center;gap:6px;padding:10px 14px 10px 0;font-size:16px"><input type="radio" name="nm" value="'+k+'"'+(v.m===k?' checked':'')+' style="width:22px;height:22px">'+l+'</label>'};
+  var tm=function(i,l,x){return'<label style="flex:1;font-size:14px">'+l+'<input class="in" type="time" id="'+i+'" value="'+x+'" style="width:100%"></label>'};
+  return'<h2>暗い画面</h2><div>'+r('off','オフ')+r('time','時間指定')+r('always','常時')+'</div><div id="ntime" style="display:'+(v.m==='time'?'flex':'none')+';gap:12px">'+tm('ns','はじめ',v.s)+tm('ne','おわり',v.e)+'</div><p style="font-size:14px">この端末だけの設定です。</p>'};
+document.addEventListener('change',function(ev){var t=ev.target;if(!t||!(t.name==='nm'||t.id==='ns'||t.id==='ne'))return;var v=mode();
+  if(t.name==='nm')v.m=t.value;else if(t.value)v[t.id==='ns'?'s':'e']=t.value;
+  try{localStorage.setItem('nightmode',JSON.stringify(v))}catch(e){}
+  var box=document.getElementById('ntime');if(box)box.style.display=v.m==='time'?'flex':'none';night()});
 night();setInterval(night,60000);document.addEventListener('visibilitychange',night);
 addEventListener('hashchange',function(){if(location.hash!=='#'+window.APP_ID)location.reload()});
 if(!id)addEventListener('DOMContentLoaded',function(){
@@ -858,7 +869,7 @@ $('sbody').onclick=e=>{const tip=e.target.closest('[data-tip]');if(tip){$(tip.da
 /* アカウント: 共有用パスコードの変更 */
 function accountPage(){
  const field=(id,label,ac)=>`<p style="font-weight:700;margin:10px 0 4px">${label}</p><input class="in" id="${id}" type="password" autocomplete="${ac}" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="50" style="width:100%;box-sizing:border-box" aria-label="${label}">`;
- $('sbody').innerHTML=head('アカウント')+'<h2>招待用URL</h2><p style="font-size:14px">家族に送るURLです。開いたあと、共有用パスコードを入れると使えます。</p><input class="in" id="inv" readonly style="width:100%" aria-label="招待用URL" value="'+location.origin+location.pathname+'#'+window.APP_ID+'"><button class="soft" id="icopy" style="width:100%;margin-top:8px">URLをコピー</button><p id="imsg" role="alert" style="color:var(--go);font-weight:700"></p><h2>子ども</h2><div id="klist"></div><h2>共有用パスコードの変更</h2><p style="font-size:14px">変えると、ほかのスマホでは新しいパスコードの入力が必要になります。</p>'+
+ $('sbody').innerHTML=head('アカウント')+window.nightHtml()+'<h2>招待用URL</h2><p style="font-size:14px">家族に送るURLです。開いたあと、共有用パスコードを入れると使えます。</p><input class="in" id="inv" readonly style="width:100%" aria-label="招待用URL" value="'+location.origin+location.pathname+'#'+window.APP_ID+'"><button class="soft" id="icopy" style="width:100%;margin-top:8px">URLをコピー</button><p id="imsg" role="alert" style="color:var(--go);font-weight:700"></p><h2>子ども</h2><div id="klist"></div><h2>共有用パスコードの変更</h2><p style="font-size:14px">変えると、ほかのスマホでは新しいパスコードの入力が必要になります。</p>'+
   field('pold','今のパスコード','current-password')+field('pnew','新しいパスコード（8文字以上）','new-password')+field('pnew2','確認のため、もう一度','new-password')+
   '<label class="ok"><input type="checkbox" id="psee">入力した文字を表示する</label><p id="pmsg" role="alert" style="color:var(--go);font-weight:700"></p><button class="save" data-s="change">変更する</button>';
  kidList();
