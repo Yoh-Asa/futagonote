@@ -550,11 +550,13 @@ function finish(){if(!rec||!on)return;on=false;$('mic').classList.remove('on');r
 /* 記録せずに止める。聞き取った言葉は欄に残る */
 function drop(){const r=rec;if(!r)return;rec=null;on=false;said=[];clearTimeout(hush);clearTimeout(stuck);$('mic').classList.remove('on');$('toast').hidden=true;try{r.abort()}catch{}
  if(!$('say').value)$('say').value=typed}
-function done(){if(!rec)return;rec=null;on=false;clearTimeout(hush);clearTimeout(stuck);$('mic').classList.remove('on');
+function done(){const r=rec;if(!r)return;rec=null;on=false;clearTimeout(hush);clearTimeout(stuck);$('mic').classList.remove('on');
+ /* iPhoneは終わりの合図が来ないことがある。前の聞き取りは必ず手放してから次を始める */
+ try{r.abort()}catch{}
  const text=said.join(' ').trim();said=[];
  if(text){$('say').value=text;hear(text)}
  else{$('say').value=typed;if(failed)keyboardMic();
- else toast('聞き取れませんでした。もう一度赤いボタンを押してください')}}
+ else toast('聞き取れませんでした。続くときは画面を開き直してください')}}
 function quiet(){clearTimeout(hush);hush=setTimeout(finish,60000)}
 function listen(){
  const r=new SR(),began=Date.now(),before=said.slice();let parts=[];rec=r;r.lang='ja-JP';r.interimResults=true;r.continuous=true;
