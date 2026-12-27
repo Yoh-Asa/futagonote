@@ -131,6 +131,7 @@ header{background:var(--top);margin-top:calc(-1*env(safe-area-inset-top,0px));pa
 .run .bs{display:flex;gap:8px;margin-top:8px}
 .run .bs button{flex:1;background:var(--bg);font-weight:700;padding:6px 4px}
 .run .bs .on{background:var(--ink);color:var(--bg)}
+.run .bs{flex-wrap:wrap}.run .bs button{flex:1 1 40%;min-height:52px}.run .bs [data-r=l],.run .bs [data-r=r]{line-height:1.3;min-height:84px}.run .bs .sd{display:block;font-size:28px;font-variant-numeric:tabular-nums}.run .bs small{display:block;font-size:11px}
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
 .tiles button{background:var(--card);padding:10px 2px 8px;font-size:14px;font-weight:700;display:grid;justify-items:center;gap:2px;border-radius:20px}
 .tiles svg{width:38px;height:38px}
@@ -609,7 +610,7 @@ function draw(){
   return`<button class="kid ${cur()===k||cur()==='b'?'on':''}" style="background:${kcol(k)}" data-k="${k}" aria-pressed="${cur()===k||cur()==='b'}"><span class="n">${esc(NAME[k])}</span><small>${window.age?.(k)||""}</small><span class="ago">${!today?'':!f?'授乳の記録なし':f.live?'授乳中':'授乳から '+dur((now-f.start)/MIN)}</span><small>ミルク ${sum('feed',e=>(e.milk||0)+(e.pump||0))}ml<br>母乳 ${dur(bm)}<br>おむつ ${sum('diaper',()=>1)}回（うんち ${sum('diaper',e=>e.poo?1:0)}）</small></button>`}).join('');
  const all2=KIDS.length>2?'みんな':'ふたり';$('both').hidden=KIDS.length<2;$('both').className=cur()==='b'?'on':'';$('both').textContent=cur()==='b'?all2+'一緒に記録中':all2+'一緒に記録する';
  const R=L.filter(e=>e.live&&KIDS.includes(e.kid)).sort((x,y)=>x.kid<y.kid?-1:1);
- $('runs').innerHTML=R.map(e=>{const[r,l]=br(e),F=e.type==='feed';return`<div class="run" style="background:${kcol(e.kid)}"><div class="t"><span>${esc(NAME[e.kid])} ${T[e.type][0]}中<br><small>${hm(e.start)}から${F?`　左 ${dur(l)}　右 ${dur(r)}`:''}</small></span><b data-c="${e.id}"></b></div><div class="bs">${F?`<button data-r="l" data-id="${e.id}" class="${e.side==='l'?'on':''}">左</button><button data-r="r" data-id="${e.id}" class="${e.side==='r'?'on':''}">右</button><button data-r="m" data-id="${e.id}">ミルクへ</button>`:''}<button data-r="x" data-id="${e.id}">おわり</button></div></div>`}).join('');
+ $('runs').innerHTML=R.map(e=>{const[r,l]=br(e),F=e.type==='feed';return`<div class="run" style="background:${kcol(e.kid)}"><div class="t"><span>${esc(NAME[e.kid])} ${T[e.type][0]}中<br><small>${hm(e.start)}から</small></span>${F?(e.side?'':'<b style="font-size:18px">一時停止中</b>'):`<b data-c="${e.id}"></b>`}</div><div class="bs">${F?`<button data-r="l" data-id="${e.id}" class="${e.side==='l'?'on':''}" aria-pressed="${e.side==='l'}">左<b class="sd" data-c="${e.id}" data-p="l"></b><small>${e.side==='l'?'押すと一時停止':'押すと計る'}</small></button><button data-r="r" data-id="${e.id}" class="${e.side==='r'?'on':''}" aria-pressed="${e.side==='r'}">右<b class="sd" data-c="${e.id}" data-p="r"></b><small>${e.side==='r'?'押すと一時停止':'押すと計る'}</small></button><button data-r="m" data-id="${e.id}">ミルクへ</button>`:''}<button data-r="x" data-id="${e.id}">おわり</button></div></div>`}).join('');
  tick();drawSame(today);
  const S=D.filter(e=>!e.live&&KIDS.includes(e.kid)&&(window.logFilter?.(e)??true)).sort((x,y)=>y.start-x.start||(y.made||0)-(x.made||0)||(x.kid<y.kid?-1:1));
  $('lh').textContent=(today?'きょう':'この日')+'やったこと';
@@ -627,7 +628,7 @@ function sameAgain(){const now=Date.now(),S=sameList();if(!S.length||now-sameAt<
   const m=(x.r||0)+(x.l||0)+(x.n||0);if(m){x.start=now-m*MIN;x.end=now}return x});
  window.voiceBig=true;commit(out,out.map(x=>`${NAME[x.kid]} ${brief(x)}`).join('、')+' を記録しました')}
 if($('same'))$('same').onclick=sameAgain;
-function tick(){for(const b of document.querySelectorAll('[data-c]')){const e=logs().get(b.dataset.c);if(e){const[r,l]=br(e);b.textContent=clock(e.type==='feed'?(r+l)*MIN:Date.now()-e.start)}}}
+function tick(){for(const b of document.querySelectorAll('[data-c]')){const e=logs().get(b.dataset.c);if(e){const[r,l]=br(e);b.textContent=clock(b.dataset.p?(b.dataset.p==='r'?r:l)*MIN:Date.now()-e.start)}}}
 
 /* 手で入れる画面 */
 let F=null;
@@ -675,7 +676,7 @@ const setWho=k=>{who=k;try{localStorage.setItem('who',k)}catch{}draw()};
 $('kids').onclick=e=>{const b=e.target.closest('[data-k]');if(b)setWho(b.dataset.k)};
 $('both').onclick=()=>setWho('b');
 $('runs').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;const x=logs().get(b.dataset.id),r=b.dataset.r;if(!x)return;
- if(r==='m')toMilk([x.kid],Date.now());else if(r==='x')stop([x.kid],x.type,Date.now());else if(x.side!==r)start([x.kid],'feed',r,Date.now())};
+ if(r==='m')toMilk([x.kid],Date.now());else if(r==='x')stop([x.kid],x.type,Date.now());else if(x.side!==r)start([x.kid],'feed',r,Date.now());else commit([flush(structuredClone(x),Date.now())],`${NAME[x.kid]} 授乳を一時停止しました`)};
 $('log').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.rm){const x=logs().get(b.dataset.rm);if(x&&sure(x))commit([],`${NAME[x.kid]} ${T[x.type][0]} ${hm(x.start)} を消しました`,[x.id]);return}if(b.dataset.ed)form(logs().get(b.dataset.ed).type,{ids:[b.dataset.ed]});else{open=open===b.dataset.o?null:b.dataset.o;draw()}};
 const go=n=>{const v=addD(viewDay(),n);if(v>d0(Date.now()))return;day=v===d0(Date.now())?null:v;open=null;subDay();draw()};
 $('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);
