@@ -646,7 +646,7 @@ function form(type,o={}){
  else if(type==='temp')b=step('temp','体温（℃）',e?.temp??36.8,'℃',.1,.1)+time;
  else if(type==='bath')b=time;
  else b=`<div class="row"><label for="tx">${type==='food'?'食べたもの・メモ':type==='med'?'お薬の名前・メモ':'メモ'}</label><textarea class="in" id="tx" maxlength="1000">${esc(e?.text)}</textarea></div>`+time;
- $('sheet').innerHTML=`<div class="hd"><h2 id="st">${o.milk?'足したミルク':T[type][0]}${ed&&!o.milk?'を直す':''}</h2><button data-x="1">閉じる</button></div>${ed?`<div>${esc(nm(F.kids))}</div>`:`<div class="row seg">${[...KIDS.map(k=>[k,esc(NAME[k])]),...(KIDS.length>1?[['b',KIDS.length>2?'みんな':'ふたり']]:[])].map(([k,n])=>`<button data-w="${k}" class="${(F.kids.length>1?'b':F.kids[0])===k?'on':''}">${n}</button>`).join('')}</div>`}${b}${type==='diaper'&&!ed?'':'<button class="save" data-save="1">保存する</button>'}${ed&&!o.milk?'<button class="soft" style="width:100%;margin-top:8px" data-del="1">この記録を消す</button>':''}`;
+ $('sheet').innerHTML=`<div class="hd"><h2 id="st">${o.milk?'足したミルク':T[type][0]}${ed&&!o.milk?'を直す':''}</h2><button data-x="1">閉じる</button></div>${ed?(ed.length===1&&KIDS.length>1&&!o.milk?`<div class="row seg" role="group" aria-label="どの子の記録か">${KIDS.map(k=>`<button data-w="${k}" class="${F.kids[0]===k?'on':''}">${esc(NAME[k])}</button>`).join('')}</div>`:`<div>${esc(nm(F.kids))}</div>`):`<div class="row seg">${[...KIDS.map(k=>[k,esc(NAME[k])]),...(KIDS.length>1?[['b',KIDS.length>2?'みんな':'ふたり']]:[])].map(([k,n])=>`<button data-w="${k}" class="${(F.kids.length>1?'b':F.kids[0])===k?'on':''}">${n}</button>`).join('')}</div>`}${b}${type==='diaper'&&!ed?'':'<button class="save" data-save="1">保存する</button>'}${ed&&!o.milk?'<button class="soft" style="width:100%;margin-top:8px" data-del="1">この記録を消す</button>':''}`;
  $('sheet').hidden=$('veil').hidden=false;$('sheet').scrollTop=0;
  $('at')?.addEventListener('input',()=>{F.at=+new Date($('at').value)||null;$('sheet').querySelectorAll('[data-ago]').forEach(x=>x.classList.remove('on'))});
 }
@@ -657,7 +657,7 @@ function save(){const n=i=>Math.max(0,+$(i)?.value||0),d={},ty=F.type,at=F.at??D
  if(ty==='diaper')d.poo=F.poo;if(ty==='temp'){d.temp=n('temp');if(d.temp<30||d.temp>45)return toast('体温の数字を確認してください')}
  if($('tx')){d.text=$('tx').value.trim();if(!d.text&&ty==='memo')return toast('メモを書いてください')}
  if($('en')){d.end=+new Date($('en').value);if(d.end<at&&at-d.end<6e4)d.end=at;if(!(d.end>=at))return toast('おわった時刻が、はじめより前になっています')}
- const out=F.ed?F.ed.map(e=>{const x={...e,...d,start:F.milkOnly?e.start:at};if(ty==='feed'&&!F.milkOnly&&Math.round(e.r||0)===d.r&&Math.round(e.l||0)===d.l){x.r=e.r||0;x.l=e.l||0;x.end=e.end?e.end+at-e.start:null}return x}):F.kids.map(k=>({id:nid(),kid:k,type:ty,start:at,made:Date.now(),...d}));
+ const out=F.ed?F.ed.map(e=>{const x={...e,...d,start:F.milkOnly?e.start:at};if(F.ed.length===1)x.kid=F.kids[0];if(ty==='feed'&&!F.milkOnly&&Math.round(e.r||0)===d.r&&Math.round(e.l||0)===d.l){x.r=e.r||0;x.l=e.l||0;x.end=e.end?e.end+at-e.start:null}return x}):F.kids.map(k=>({id:nid(),kid:k,type:ty,start:at,made:Date.now(),...d}));
  const ks=F.kids;shut();commit(out,`${nm(ks)} ${brief(out[0])} ${hm(out[0].start)}`)}
 $('sheet').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const s=b.dataset;
  if(s.x)shut();else if(s.save)save();
