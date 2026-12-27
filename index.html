@@ -1,5 +1,5 @@
-<!doctype html><html><head><meta charset=utf8><meta name=robots content="noindex,nofollow"><meta name=referrer content=no-referrer><title>育児めもるーの</title><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>body{margin:0}[hidden]{display:none!important}#same button{width:100%;min-height:72px;margin:0 0 12px;border:0;border-radius:20px;background:var(--go);color:var(--goink);font-size:20px;font-weight:900;padding:10px}
-#same small{display:block;font-size:15px;font-weight:700}
+<!doctype html><html><head><meta charset=utf8><meta name=robots content="noindex,nofollow"><meta name=referrer content=no-referrer><title>育児めもるーの</title><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>body{margin:0}[hidden]{display:none!important}#ssame button{width:100%;min-height:72px;margin:0 0 12px;border:0;border-radius:20px;background:var(--go);color:var(--goink);font-size:20px;font-weight:900;padding:10px}
+#ssame small{display:block;font-size:15px;font-weight:700}
 .kid .ago{font-size:20px!important;font-weight:900!important}
 #toast.big{font-size:22px;font-weight:900;flex-direction:column;align-items:stretch;gap:14px;text-align:center}
 #toast.big button{min-height:60px;font-size:20px}
@@ -19,7 +19,7 @@ header #both{display:none!important;width:auto;margin:0 0 8px auto;font-size:14p
 .tiles button[data-t=temp],.tiles button[data-t=med]{grid-column:span 6;order:1;min-height:56px;font-size:18px;display:flex;justify-content:center;align-items:center;gap:8px}
 .tiles button[data-t=feed] svg,.tiles button[data-t=diaper] svg,.tiles button[data-t=sleep] svg{width:44px;height:44px}
 .tiles{margin-top:4px!important}
-#same button{margin-bottom:6px;min-height:64px}
+#ssame button{margin-bottom:6px;min-height:64px}
 body.asking #toast{top:10px;bottom:auto!important;z-index:10000}
 #more .in{font-size:18px}
 .vrow{border:2px solid #8884;border-radius:14px;padding:8px;margin-bottom:8px;display:grid;gap:6px}
@@ -189,7 +189,6 @@ textarea.in{height:84px;font-weight:500}
 </div></header>
 <main class="w">
 <div id="runs"></div>
-<div id="same"></div>
 <div class="tiles" id="tiles"></div>
 <h2 id="lh">きょうの記録</h2>
 <div class="log" id="log"></div>
@@ -611,7 +610,7 @@ function draw(){
  const all2=KIDS.length>2?'みんな':'ふたり';$('both').hidden=KIDS.length<2;$('both').className=cur()==='b'?'on':'';$('both').textContent=cur()==='b'?all2+'一緒に記録中':all2+'一緒に記録する';
  const R=L.filter(e=>e.live&&KIDS.includes(e.kid)).sort((x,y)=>x.kid<y.kid?-1:1);
  $('runs').innerHTML=R.map(e=>{const[r,l]=br(e),F=e.type==='feed';return`<div class="run" style="background:${kcol(e.kid)}"><div class="t"><span>${esc(NAME[e.kid])} ${T[e.type][0]}中<br><small>${hm(e.start)}から</small></span>${F?(e.side?'':'<b style="font-size:18px">一時停止中</b>'):`<b data-c="${e.id}"></b>`}</div><div class="bs">${F?`<button data-r="l" data-id="${e.id}" class="${e.side==='l'?'on':''}" aria-pressed="${e.side==='l'}">左<b class="sd" data-c="${e.id}" data-p="l"></b><small>${e.side==='l'?'押すと一時停止':'押すと計る'}</small></button><button data-r="r" data-id="${e.id}" class="${e.side==='r'?'on':''}" aria-pressed="${e.side==='r'}">右<b class="sd" data-c="${e.id}" data-p="r"></b><small>${e.side==='r'?'押すと一時停止':'押すと計る'}</small></button><button data-r="m" data-id="${e.id}">ミルクへ</button>`:''}<button data-r="x" data-id="${e.id}">おわり</button></div></div>`}).join('');
- tick();drawSame(today);
+ tick();
  const S=D.filter(e=>!e.live&&KIDS.includes(e.kid)&&(window.logFilter?.(e)??true)).sort((x,y)=>y.start-x.start||(y.made||0)-(x.made||0)||(x.kid<y.kid?-1:1));
  $('lh').textContent=(today?'きょう':'この日')+'やったこと';
  $('log').innerHTML=S.map(e=>`<div class="e"><button data-o="${esc(e.id)}" aria-expanded="${open===e.id}"><time>${hm(e.start)}</time>${T[e.type]?.[1]||''}<b>${esc(brief(e))}</b><span class="chip" style="background:${kcol(e.kid)}">${esc(NAME[e.kid]||'')}</span></button>${open===e.id?`<div class="d" style="display:flex;gap:10px"><button class="soft" style="flex:1" data-ed="${esc(e.id)}">直す</button><button class="soft" style="flex:1" data-rm="${esc(e.id)}">消す</button></div>`:''}</div>`).join('')||(window.logFiltered?.()?'<div class="empty">この条件の記録はありません。</div>':'<div class="empty">まだ記録がありません。<br>ボタンか、下の欄で記録できます。</div>');
@@ -619,15 +618,14 @@ function draw(){
  $('note').textContent=sample?'これは見本です。ここで押したり話したりしても、本番の記録には残りません。':{wait:'読み込み中です。',db:'記録は、共有用パスコードを知っている人どうしで共有されます。',local:'いまはこの端末の中だけに保存しています。',lost:'共有の接続が切れました。ページを開き直してください。'}[mode];
 }
 const lastFed=k=>all().filter(e=>e.kid===k&&e.type==='feed'&&!e.live).sort((x,y)=>y.start-x.start)[0];
-const sameList=()=>targets().map(k=>[k,lastFed(k)]).filter(([k,e])=>e&&['milk','pump','r','l','n'].some(f=>Math.round(e[f]||0)>0)&&!active(k,'feed'));
-function drawSame(today){const box=$('same');if(!box)return;const S=today?sameList():[];
+const sameList=(ks=F?.kids||targets())=>ks.map(k=>[k,lastFed(k)]).filter(([k,e])=>e&&['milk','pump','r','l','n'].some(f=>Math.round(e[f]||0)>0)&&!active(k,'feed'));
+function drawSame(){const box=$('ssame');if(!box)return;const S=sameList();
  box.innerHTML=S.length?`<button type="button" id="sameb">前と同じを記録<small>${S.map(([k,e])=>esc(NAME[k]+'　'+brief(e))).join('<br>')}</small></button>`:'';}
 let sameAt=0;
 function sameAgain(){const now=Date.now(),S=sameList();if(!S.length||now-sameAt<3000)return;sameAt=now;
  const out=S.map(([k,e])=>{const x={id:nid(),kid:k,type:'feed',start:now,made:now};for(const f of['r','l','n','milk','pump'])if(e[f])x[f]=Math.round(e[f]);
   const m=(x.r||0)+(x.l||0)+(x.n||0);if(m){x.start=now-m*MIN;x.end=now}return x});
  window.voiceBig=true;commit(out,out.map(x=>`${NAME[x.kid]} ${brief(x)}`).join('、')+' を記録しました')}
-if($('same'))$('same').onclick=sameAgain;
 function tick(){for(const b of document.querySelectorAll('[data-c]')){const e=logs().get(b.dataset.c);if(e){const[r,l]=br(e);b.textContent=clock(b.dataset.p?(b.dataset.p==='r'?r:l)*MIN:Date.now()-e.start)}}}
 
 /* 手で入れる画面 */
@@ -647,7 +645,7 @@ function form(type,o={}){
  else if(type==='temp')b=step('temp','体温（℃）',e?.temp??36.8,'℃',.1,.1)+time;
  else if(type==='bath')b=time;
  else b=`<div class="row"><label for="tx">${type==='food'?'食べたもの・メモ':type==='med'?'お薬の名前・メモ':'メモ'}</label><textarea class="in" id="tx" maxlength="1000">${esc(e?.text)}</textarea></div>`+time;
- $('sheet').innerHTML=`<div class="hd"><h2 id="st">${o.milk?'足したミルク':T[type][0]}${ed&&!o.milk?'を直す':''}</h2><button data-x="1">閉じる</button></div>${ed?(ed.length===1&&KIDS.length>1&&!o.milk?`<div class="row seg" role="group" aria-label="どの子の記録か">${KIDS.map(k=>`<button data-w="${k}" class="${F.kids[0]===k?'on':''}">${esc(NAME[k])}</button>`).join('')}</div>`:`<div>${esc(nm(F.kids))}</div>`):`<div class="row seg">${[...KIDS.map(k=>[k,esc(NAME[k])]),...(KIDS.length>1?[['b',KIDS.length>2?'みんな':'ふたり']]:[])].map(([k,n])=>`<button data-w="${k}" class="${(F.kids.length>1?'b':F.kids[0])===k?'on':''}">${n}</button>`).join('')}</div>`}${b}${type==='diaper'&&!ed?'':'<button class="save" data-save="1">保存する</button>'}${ed&&!o.milk?'<button class="soft" style="width:100%;margin-top:8px" data-del="1">この記録を消す</button>':''}`;
+ $('sheet').innerHTML=`<div class="hd"><h2 id="st">${o.milk?'足したミルク':T[type][0]}${ed&&!o.milk?'を直す':''}</h2><button data-x="1">閉じる</button></div>${ed?(ed.length===1&&KIDS.length>1&&!o.milk?`<div class="row seg" role="group" aria-label="どの子の記録か">${KIDS.map(k=>`<button data-w="${k}" class="${F.kids[0]===k?'on':''}">${esc(NAME[k])}</button>`).join('')}</div>`:`<div>${esc(nm(F.kids))}</div>`):`<div class="row seg">${[...KIDS.map(k=>[k,esc(NAME[k])]),...(KIDS.length>1?[['b',KIDS.length>2?'みんな':'ふたり']]:[])].map(([k,n])=>`<button data-w="${k}" class="${(F.kids.length>1?'b':F.kids[0])===k?'on':''}">${n}</button>`).join('')}</div>`}${b}${type==='diaper'&&!ed?'':'<button class="save" data-save="1">保存する</button>'}${ed&&!o.milk?'<button class="soft" style="width:100%;margin-top:8px" data-del="1">この記録を消す</button>':''}${type==='feed'&&!ed&&!o.milk?'<div id="ssame" style="margin-top:12px"></div>':''}`;drawSame();
  $('sheet').hidden=$('veil').hidden=false;$('sheet').scrollTop=0;
  $('at')?.addEventListener('input',()=>{F.at=+new Date($('at').value)||null;$('sheet').querySelectorAll('[data-ago]').forEach(x=>x.classList.remove('on'))});
 }
@@ -661,11 +659,11 @@ function save(){const n=i=>Math.max(0,+$(i)?.value||0),d={},ty=F.type,at=F.at??D
  const out=F.ed?F.ed.map(e=>{const x={...e,...d,start:F.milkOnly?e.start:at};if(F.ed.length===1)x.kid=F.kids[0];if(ty==='feed'&&!F.milkOnly&&Math.round(e.r||0)===d.r&&Math.round(e.l||0)===d.l){x.r=e.r||0;x.l=e.l||0;x.end=e.end?e.end+at-e.start:null}return x}):F.kids.map(k=>({id:nid(),kid:k,type:ty,start:at,made:Date.now(),...d}));
  const ks=F.kids;shut();commit(out,`${nm(ks)} ${brief(out[0])} ${hm(out[0].start)}`)}
 $('sheet').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const s=b.dataset;
- if(s.x)shut();else if(s.save)save();
+ if(s.x)shut();else if(b.id==='sameb'){sameAgain();shut()}else if(s.save)save();
  else if(s.del){const e=F.ed[0];if(!sure(e))return;shut();commit([],`${NAME[e.kid]} ${T[e.type][0]} ${hm(e.start)} を消しました`,[e.id])}
  else if(s.s){const i=$(s.s);i.value=Math.max(0,Math.round((+i.value+ +s.v)*10)/10)}
  else if(s.ago!=null){F.at=+s.ago?Date.now()-s.ago*MIN:null;$('at').value=loc(F.at??Date.now());for(const x of b.parentNode.children)x.classList.toggle('on',x===b)}
- else if(s.w){F.kids=s.w==='b'?[...KIDS]:[s.w];for(const x of b.parentNode.children)x.classList.toggle('on',x===b)}
+ else if(s.w){F.kids=s.w==='b'?[...KIDS]:[s.w];for(const x of b.parentNode.children)x.classList.toggle('on',x===b);drawSame()}
  else if(s.poo){F.poo=s.poo==='1';for(const x of b.parentNode.children)x.classList.toggle('on',x===b)}
  else if(s.now){F.poo=s.now==='1';save()}
  else if(s.go){const k=F.kids,t=F.type;shut();start(k,t,s.go,Date.now())}};
