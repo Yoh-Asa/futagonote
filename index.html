@@ -52,6 +52,8 @@ body.asking #toast{top:10px;bottom:auto!important;z-index:10000}
 .laygrid button{border:2px solid transparent}.laygrid button.pick{border:4px solid var(--go)}
 #stale{margin:8px 0 0;padding:8px;border-radius:12px;background:#ffd84d;color:#222;font-size:15px;font-weight:900;text-align:center}
 .tiles button.dim{filter:grayscale(1);opacity:.45}
+.noplan{display:flex;align-items:center;gap:10px;min-height:52px;margin:0 0 10px;padding:0 12px;border:2px solid #999;border-radius:14px;font-size:17px;font-weight:900}.noplan input{width:26px;height:26px;flex:none}
+#npask{position:fixed;inset:0;z-index:9998;background:#0009;display:flex;align-items:center;justify-content:center;padding:16px}#npask>div{background:var(--card,#fff);color:var(--ink,#222);border-radius:18px;padding:16px;width:100%;max-width:400px}#npask h3{margin:0 0 12px;font-size:18px}#npask button{width:100%;min-height:58px;font-size:18px;margin-top:8px}
 </style></head><body><script>
 /* 記録の置き場所(Apps Script)との受け渡し。置き場所の番号は招待用URLの # の後ろにあり、ここには書かない */
 (function(){
@@ -330,7 +332,17 @@ const groups=F=>F.reduce((a,e)=>{const x=a.at(-1);
  if(x&&(e.start-x.start<JOIN||e.start-x.end<30*MIN)){x.list.push(e);x.end=Math.max(x.end,e.end||e.start)}else a.push({start:e.start,end:e.end||e.start,list:[e]});return a},[]);
 /* 設定を保存したあとに記録した授乳を数える(保存より1時間より前の時刻の後入れは数えない) */
 const counts=(cfg,x)=>x.list.every(e=>(e.made||e.start)>=cfg.at)&&x.start>=cfg.at-60*MIN;
-function walk(cfg,feeds){
+/* 開始する時刻があるときは、毎日同じ時刻の表(休憩プランと同じ)で次を決める。
+   予定の30分前より後に授乳があれば、その回は済み。済んでいない回は、間隔の半分を過ぎるまで出し続ける */
+function slot(cfg,G,now){const d=new Date(now-6*60*MIN);d.setHours(6,0,0,0);const base=+d,last=G.at(-1),done=s=>!!last&&last.start>=s-30*MIN;
+ const L=[-1,0,1,2].flatMap(x=>dayPlan([{k:0,cfg}],base+x*24*60*MIN));
+ const S=cfg.steps,n=S.length,at=L.findIndex((e,j)=>!done(e.t)&&e.t>=now-(L[j+1].t-e.t)/2),next=L[at],prev=L[at-1];
+ let i=next.i;const k=last&&kind(last.list);
+ /* ミルクのみの回に母乳もあげたら、次の母乳の回は1つ先の内容にする */
+ if(!cfg.keep&&(k==='mix'||k==='breast')&&prev&&done(prev.t)&&prev.step==='milk'&&S[i]!=='milk')i=(i+1)%n;
+ return{i,step:S[i],used:!!last,due:next.t}}
+function walk(cfg,feeds,now=Date.now()){
+ if(hhmm(cfg.start)!=null)return slot(cfg,groups(feeds.filter(e=>e.type==='feed').sort((a,b)=>a.start-b.start)),now);
  const S=cfg.steps,n=S.length;let used=false;
  const G=groups(feeds.filter(e=>e.type==='feed').sort((a,b)=>a.start-b.start));
  let i=(cfg.i||0)%n;
@@ -340,7 +352,7 @@ function walk(cfg,feeds){
   i=(at+1)%n}
  /* 空ける時間は、直前にあげた順番の分(順番ごとの設定がなければ全体の間隔) */
  const last=G.at(-1),gap=cfg.gaps?.[(i-1+n)%n]||cfg.gap;
- return{i,step:S[i],used,due:!used&&cfg.startAt&&!(last&&last.start>=cfg.startAt)?cfg.startAt:last?last.start+gap*MIN:null}}
+ return{i,step:S[i],used,due:last?last.start+gap*MIN:null}}
 /* 古くなった数え始めを、cut の時点まで進める(読み込む7日分で数え続けられるように) */
 function advance(cfg,feeds,cut){const old=feeds.filter(e=>(e.made||e.start)<cut&&e.start<cut);
  return{...cfg,at:cut,i:walk(cfg,old).i}}
@@ -370,7 +382,7 @@ function restBlocks(breast,from=0){const out=[];let a=from;for(let h=from;h<=24;
 /* 参考の1日分。記録は見ない。開始する時刻に順番の1番目から始め、朝6時〜翌朝6時に並べる */
 function dayPlan(list,dayStart){const out=[],D=24*60;
  for(const{k,cfg}of list){const off=((hhmm(cfg.start)??360)-360+D)%D;let i=0;
-  for(let m=off;m<off+D;m+=cfg.gaps?.[i]||cfg.gap,i=(i+1)%cfg.steps.length)out.push({t:dayStart+(m%D)*MIN,k,step:cfg.steps[i]})}
+  for(let m=off;m<off+D;m+=cfg.gaps?.[i]||cfg.gap,i=(i+1)%cfg.steps.length)out.push({t:dayStart+(m%D)*MIN,k,i,step:cfg.steps[i]})}
  return out.sort((a,b)=>a.t-b.t)}
 g.FutagoPlan={dayPlan,restBlocks,groups,timeline,rest,asleep,walk,advance,soonest,kind,LABEL};
 })(typeof window!=='undefined'?window:globalThis);
@@ -554,10 +566,10 @@ const active=(k,t)=>all().filter(e=>e.kid===k&&e.live&&(!t||e.type===t)).sort((x
 const latest=(k,t)=>all().filter(e=>!e.cfg&&k.includes(e.kid)&&(!t||e.type===t)&&e.start<=Date.now()+MIN).sort((x,y)=>y.start-x.start||(y.made||0)-(x.made||0))[0];
 const nm=ks=>ks.map(k=>NAME[k]).join('と');
 function flush(e,at){if(e.side){e[e.side]=(e[e.side]||0)+Math.max(0,at-e.since)/MIN;e.side=null;e.since=null}return e}
-function start(ks,type,side,at,quiet){
+function start(ks,type,side,at,np){
  const out=[];for(const k of ks){const c=active(k,type);
-  if(c&&type==='feed'){const e=flush(structuredClone(c),at);e.side=side||'r';e.since=at;out.push(e)}
-  else if(!c)out.push({id:nid(),kid:k,type,start:at,live:true,made:Date.now(),...(type==='feed'?{side:side||'r',since:at}:{})})}
+  if(c&&type==='feed'){const e=flush(structuredClone(c),at);e.side=side||'r';e.since=at;if(np)e.noplan=true;out.push(e)}
+  else if(!c)out.push({id:nid(),kid:k,type,start:at,live:true,made:Date.now(),...(type==='feed'?{side:side||'r',since:at}:{}),...(np?{noplan:true}:{})})}
  if(!out.length)return toast(T[type][0]+'は、もう計っています');
  commit(out,`${nm(ks)} ${T[type][0]}${type==='feed'?(side==='l'?' 左':' 右'):''} ${hm(at)} スタート`);
 }
@@ -571,20 +583,20 @@ function apply(cmds){
  for(const c of cmds){const now=Date.now();let ks=c.kids||targets();
   // 名前を言わずに「左にします」「おわり」と言ったら、いま計っている子に当てる
   if(!c.kids&&(c.op==='stop'||c.op==='toMilk'||(c.op==='start'&&c.type==='feed'&&!c.beg)||(c.op==='ask'&&c.side)||c.join)){const run=KIDS.filter(k=>active(k,c.op==='stop'?c.type:'feed'));if(run.length)ks=run}
-  if(c.op==='start')start(ks,c.type,c.side,c.at??now);
+  if(c.op==='start')start(ks,c.type,c.side,c.at??now,c.noplan);
   else if(c.op==='stop'){const t=c.type||ks.map(k=>active(k)?.type).find(Boolean);stop(ks,t,c.at??now)}
-  else if(c.op==='ask'){if(c.side&&(cmds.length>1||ks.some(k=>active(k,'feed'))))start(ks,'feed',c.side,now);else form('feed',{kids:[...new Set(cmds.filter(x=>x.op==='ask'&&!x.side).flatMap(x=>x.kids||targets()).concat(ks))]})}
+  else if(c.op==='ask'){if(c.side&&(cmds.length>1||ks.some(k=>active(k,'feed'))))start(ks,'feed',c.side,now,c.noplan);else form('feed',{kids:[...new Set(cmds.filter(x=>x.op==='ask'&&!x.side).flatMap(x=>x.kids||targets()).concat(ks))]})}
   else if(c.op==='toMilk'){if(ks.some(k=>active(k,'feed')))toMilk(ks,c.at??now);else form('feed',{milk:true,kids:ks})}
   else if(c.op==='fix'){const l=latest(ks,c.type);if(!l)return toast('直す記録が見つかりません');
    const e=structuredClone(l);if(c.loose)c.at=[c.at,c.at-DAY/2,c.at+DAY/2].filter(t=>t<=now).sort((x,y)=>Math.abs(x-l.start)-Math.abs(y-l.start))[0];const df=c.at-e.start;e.start=c.at;if(e.end)e.end+=df;if(e.since)e.since+=df;commit([e],`${NAME[e.kid]} ${T[e.type][0]}を ${hm(e.start)} に直しました`)}
   else if(c.op==='del'){const l=latest(ks,c.type);if(!l){toast('消す記録が見つかりません');continue}if(!sure(l))continue;commit([],`${NAME[l.kid]} ${T[l.type][0]} ${hm(l.start)} を消しました`,[l.id])}
   else if(c.op==='addMilk'){const out=ks.map(k=>{const l=active(k,'feed')||latest([k],'feed');
-    if(l&&(l.live||now-(l.end||l.start)<3*36e5)&&c.at==null){const e=structuredClone(l);if(e.live){flush(e,now);e.live=false;e.end=now}e[c.f]=(e[c.f]||0)+c.ml;return e}
+    if(l&&(l.live||now-(l.end||l.start)<3*36e5)&&c.at==null){const e=structuredClone(l);if(e.live){flush(e,now);e.live=false;e.end=now}e[c.f]=(e[c.f]||0)+c.ml;delete e.noplan;return e}
     return{id:nid(),kid:k,type:'feed',start:c.at??now,[c.f]:c.ml,made:now}});
    commit(out,`${nm(ks)} ${c.f==='milk'?'ミルク':'搾母乳'}${c.ml}ml を足しました`)}
   else if(c.op==='add'){const out=ks.map(k=>{const l=c.join&&active(k,'feed');
     if(l){const e=flush(structuredClone(l),now);e.live=false;e.end=now;for(const f of['milk','pump'])if(c.data[f])e[f]=(e[f]||0)+c.data[f];return e}
-    return{id:nid(),kid:k,type:c.type,start:c.at??now,made:now,...c.data}});
+    return{id:nid(),kid:k,type:c.type,start:c.at??now,made:now,...c.data,...(c.noplan?{noplan:true}:{})}});
    commit(out,`${nm(ks)} ${brief(out[0])} ${hm(out[0].start)}`)}
  }}
 window.hear=(t,a)=>hear(t,a);
@@ -607,7 +619,22 @@ function look(line,prev){
  if(kids)r.forEach(c=>{if(!c.kids)c.kids=[...kids]});
  return{raw,line,time,pass:found.length?found[0].replace(/(から|に)$/,''):prev.time,kids,r,ask,content,needName:content?r.some(needsKid):!kids&&KIDS.length>1,needTime:!time&&(!content||r.some(needsTime))}}
 const lack=it=>it.needName||it.needTime||!it.content;
-function run(r){if(r.length<2)return apply(r);batch=[];apply(r);const b=batch;batch=null;if(b.length)undoToast(b.flatMap(x=>x[0]),b.map(x=>x[1]).join('、'))}
+/* 「スケジュールに反映させない」。声・文字で母乳だけを記録する時は、反映するか聞く */
+/* 母乳だけの授乳を新しく記録する命令と、その子(予定を入れている子だけ) */
+function noplanNeed(r){
+ if(r.some(c=>c.op==='addMilk'||c.op==='toMilk'||c.data?.milk||c.data?.pump))return null;
+ const cmds=[],kids=new Set();
+ for(const c of r){const timer=(c.op==='start'&&c.type==='feed')||(c.op==='ask'&&c.side&&(r.length>1||(c.kids||targets()).some(k=>active(k,'feed'))));
+  const add=c.op==='add'&&c.type==='feed'&&!!(c.data.r||c.data.l||c.data.n||c.data.hint);if(!timer&&!add)continue;
+  const run=KIDS.filter(k=>active(k,'feed')),ks=(c.kids||(run.length&&(timer||c.join)?run:targets())).filter(k=>planSaved(k)?.on&&!((timer||c.join)&&active(k,'feed')));
+  if(ks.length){cmds.push(c);ks.forEach(k=>kids.add(k))}}
+ return cmds.length?{cmds,kids:[...kids]}:null}
+function run(r){const q=noplanNeed(r);if(!q)return runNow(r);
+ document.getElementById('npask')?.remove();const el=document.createElement('div');el.id='npask';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');
+ el.innerHTML=`<div><h3>${esc(nm(q.kids))}の母乳(母乳のみ)を、スケジュールに反映しますか？</h3><button type="button" class="save" data-np="1">反映する</button><button type="button" class="soft" data-np="0">反映させない</button><button type="button" class="soft" data-np="x">記録をやめる</button></div>`;
+ el.onclick=e=>{const v=e.target.closest('[data-np]')?.dataset.np;if(v==null)return;el.remove();if(v==='x')return;if(v==='0')q.cmds.forEach(c=>c.noplan=true);runNow(r)};
+ document.body.append(el)}
+function runNow(r){if(r.length<2)return apply(r);batch=[];apply(r);const b=batch;batch=null;if(b.length)undoToast(b.flatMap(x=>x[0]),b.map(x=>x[1]).join('、'))}
 let asking=null;
 const closeAsk=()=>{asking?.remove();asking=null;document.body.classList.remove('asking');window.fieldStop?.()};
 /* 足りないところだけを聞く画面。全部そろってから、まとめて記録する */
@@ -726,7 +753,7 @@ function form(type,o={}){
  else if(type==='temp')b=step('temp','体温（℃）',e?.temp??36.8,'℃',.1,.1)+time;
  else if(type==='bath')b=time;
  else b=`<div class="row"><label for="tx">${type==='food'?'食べたもの・メモ':type==='med'?'お薬の名前・メモ':'メモ'}</label><textarea class="in" id="tx" maxlength="1000">${esc(e?.text)}</textarea></div>`+time;
- $('sheet').innerHTML=`<div class="hd"><h2 id="st">${o.milk?'足したミルク':T[type][0]}${ed&&!o.milk?'を直す':''}</h2><button data-x="1">閉じる</button></div>${ed?(ed.length===1&&KIDS.length>1&&!o.milk?`<div class="row seg" role="group" aria-label="どの子の記録か">${KIDS.map(k=>`<button data-w="${k}" class="${F.kids[0]===k?'on':''}">${esc(NAME[k])}</button>`).join('')}</div>`:`<div>${esc(nm(F.kids))}</div>`):`<div class="row seg">${[...KIDS.map(k=>[k,esc(NAME[k])]),...(KIDS.length>1?[['b',KIDS.length>2?'みんな':'ふたり']]:[])].map(([k,n])=>`<button data-w="${k}" class="${(F.kids.length>1?'b':F.kids[0])===k?'on':''}">${n}</button>`).join('')}</div>`}${b}${type==='diaper'&&!ed?'':'<button class="save" data-save="1">保存する</button>'}${ed&&!o.milk?'<button class="soft" style="width:100%;margin-top:8px" data-del="1">この記録を消す</button>':''}${type==='feed'&&!ed&&!o.milk?'<div id="ssame" style="margin-top:12px"></div>':''}`;drawSame();
+ $('sheet').innerHTML=`<div class="hd"><h2 id="st">${o.milk?'足したミルク':T[type][0]}${ed&&!o.milk?'を直す':''}</h2><button data-x="1">閉じる</button></div>${type==='feed'?`<label class="noplan"><input type="checkbox" id="noplan" ${e?.noplan?'checked':''}>スケジュールに反映させない</label>`:''}${ed?(ed.length===1&&KIDS.length>1&&!o.milk?`<div class="row seg" role="group" aria-label="どの子の記録か">${KIDS.map(k=>`<button data-w="${k}" class="${F.kids[0]===k?'on':''}">${esc(NAME[k])}</button>`).join('')}</div>`:`<div>${esc(nm(F.kids))}</div>`):`<div class="row seg">${[...KIDS.map(k=>[k,esc(NAME[k])]),...(KIDS.length>1?[['b',KIDS.length>2?'みんな':'ふたり']]:[])].map(([k,n])=>`<button data-w="${k}" class="${(F.kids.length>1?'b':F.kids[0])===k?'on':''}">${n}</button>`).join('')}</div>`}${b}${type==='diaper'&&!ed?'':'<button class="save" data-save="1">保存する</button>'}${ed&&!o.milk?'<button class="soft" style="width:100%;margin-top:8px" data-del="1">この記録を消す</button>':''}${type==='feed'&&!ed&&!o.milk?'<div id="ssame" style="margin-top:12px"></div>':''}`;drawSame();
  $('sheet').hidden=$('veil').hidden=false;$('sheet').scrollTop=0;
  $('at')?.addEventListener('input',()=>{F.at=+new Date($('at').value)||null;$('sheet').querySelectorAll('[data-ago]').forEach(x=>x.classList.remove('on'))});
 }
@@ -737,6 +764,7 @@ function save(){const n=i=>Math.max(0,+$(i)?.value||0),d={},ty=F.type,at=F.at??D
  if(ty==='diaper')d.poo=F.poo;if(ty==='temp'){d.temp=n('temp');if(d.temp<30||d.temp>45)return toast('体温の数字を確認してください')}
  if($('tx')){d.text=$('tx').value.trim();if(!d.text&&ty==='memo')return toast('メモを書いてください')}
  if($('en')){d.end=+new Date($('en').value);if(d.end<at&&at-d.end<6e4)d.end=at;if(!(d.end>=at))return toast('おわった時刻が、はじめより前になっています')}
+ if($('noplan')&&($('noplan').checked||F.ed))d.noplan=$('noplan').checked;
  const out=F.ed?F.ed.map(e=>{const x={...e,...d,start:F.milkOnly?e.start:at};if(F.ed.length===1)x.kid=F.kids[0];if(ty==='feed'&&!F.milkOnly&&Math.round(e.r||0)===d.r&&Math.round(e.l||0)===d.l){x.r=e.r||0;x.l=e.l||0;x.end=e.end?e.end+at-e.start:null}return x}):F.kids.map(k=>({id:nid(),kid:k,type:ty,start:at,made:Date.now(),...d}));
  const ks=F.kids;shut();commit(out,`${nm(ks)} ${brief(out[0])} ${hm(out[0].start)}`)}
 $('sheet').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const s=b.dataset;
@@ -747,7 +775,7 @@ $('sheet').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const s
  else if(s.w){F.kids=s.w==='b'?[...KIDS]:[s.w];for(const x of b.parentNode.children)x.classList.toggle('on',x===b);drawSame()}
  else if(s.poo){F.poo=s.poo==='1';for(const x of b.parentNode.children)x.classList.toggle('on',x===b)}
  else if(s.now){F.poo=s.now==='1';save()}
- else if(s.go){const k=F.kids,t=F.type;shut();start(k,t,s.go,Date.now())}};
+ else if(s.go){const k=F.kids,t=F.type,np=!!$('noplan')?.checked;shut();start(k,t,s.go,Date.now(),np)}};
 $('veil').onclick=shut;document.addEventListener('keydown',e=>{if(e.key==='Escape')shut()});
 /* トップのボタン。上の段3つ(大きい)・中の段3つ・下の段4つ。順番はこの端末に覚える */
 const LAY_KEYS=['feed','diaper','sleep','temp','med','plan','walk','food','bath','memo'];
@@ -860,7 +888,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){subNow();
 /* スケジュール(授乳の予定)の画面。設定は 2000年の日付の記録として共有する(サーバーの作り替えが要らない) */
 var PLAN0=946684800000,planDraft={},planTab=null,planForce=false;
 function planSaved(k){return logs().get('sched-'+k)?.cfg||null}
-function planFeeds(k){return all().filter(e=>e.kid===k&&e.type==='feed'&&e.start<=Date.now()+MIN)}
+function planFeeds(k){return all().filter(e=>e.kid===k&&e.type==='feed'&&!e.noplan&&e.start<=Date.now()+MIN)}
 function planCalc(k,cfg=planSaved(k)){return cfg&&cfg.on&&cfg.steps?.length?window.FutagoPlan.walk(cfg,planFeeds(k)):null}
 function planNext(){return window.FutagoPlan.soonest(KIDS.map(k=>{const p=planCalc(k);return p&&{k,...p}}).filter(Boolean))}
 function planWhen(t){return t==null?'時刻は未定':`${d0(t)===d0(Date.now())?'':d0(t)>d0(Date.now())?'あす ':'きのう '}${hm(t)}${t<Date.now()?'（過ぎています）':''}`}
@@ -879,7 +907,6 @@ function planEdit(k){if(!planDraft[k]){const c=planSaved(k),p=planCalc(k);
  planDraft[k]=c?{start:c.start||'',picked:false,steps:[...c.steps],gaps:c.steps.map((s,i)=>c.gaps?.[i]||c.gap),gap:c.gap,keep:!!c.keep,i:p?p.i:0,changed:false,was:!!c.on}:{start:'',steps:['milk','mix'],gaps:[180,180],keep:false,i:0,changed:false,was:false}}const d=planDraft[k];
  /* 自分で「次」を選んでいなければ、いまの記録から数えた「次」にする */
  if(!d.picked){const c=planSaved(k),p=planCalc(k);if(p&&JSON.stringify(c.steps)===JSON.stringify(d.steps))d.i=p.i}return d}
-function planStartAt(s,now){if(!s)return 0;const[h,m]=s.split(':').map(Number),d=new Date(now);d.setHours(h,m,0,0);if(+d<now-30*MIN)d.setDate(d.getDate()+1);return +d}
 function planPage(){
  const act=document.activeElement;if(!planForce&&act?.matches?.('input,textarea')&&$('planbox')?.contains(act))return;
  const L=window.FutagoPlan.LABEL,next=planNext(),y=$('spage').scrollTop;
@@ -893,7 +920,7 @@ function planPage(){
 <div class="sc-gap"><span>次まで</span>${btn('gap','−','',i+':-30','aria-label="30分短くする"')}<b>${hm2(d.gaps[i])}</b>${btn('gap','＋','',i+':30','aria-label="30分長くする"')}</div></li>`).join('');
  $('sbody').innerHTML=`<div class="hd"><h2>スケジュール</h2></div><div id="planbox"><button type="button" class="soft sc-helpbtn" data-p="help">？ この画面の使い方</button>${top}${tabs}
 <h3 class="sc-h">① 開始する時刻</h3><input type="time" class="in sc-time" data-start="${esc(k)}" value="${esc(d.start||'')}" aria-label="開始する時刻">
-<h3 class="sc-h">② あげる順番</h3><p class="sm">次にあげるものは、名前を押して選びます。</p><ol class="sc-list">${steps}</ol>
+<h3 class="sc-h">② あげる順番</h3><p class="sm">${d.start?'開始する時刻に1番目をあげる予定で、順番にくり返します。':'次にあげるものは、名前を押して選びます。'}</p><ol class="sc-list">${steps}</ol>
 <div class="sc-add"><span>追加</span>${Object.entries(L).map(([v,t])=>btn('add','＋'+t,cls[v],v)).join('')}</div>
 <h3 class="sc-h">③ ミルクのみの回に母乳もあげたら</h3><div class="sc-two">${btn('keep','母乳アリの次にする',d.keep?'':'on',0)}${btn('keep','順番どおりにする',d.keep?'on':'',1)}</div>
 <button type="button" class="save" data-p="save" data-k="${esc(k)}">${esc(NAME[k])}の予定を保存する</button>
@@ -904,19 +931,20 @@ ${d.was?btn('off','予定を出さないようにする','soft sc-off'):''}
 function planHelp(){const el=document.createElement('div');el.id='schelp';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.tabIndex=0;
  el.innerHTML=`<div><h3>スケジュールの使い方</h3>
 <p><b>次の授乳</b><br>いつ、だれに、何をあげるかを表示します。トップの「次回」も同じです。</p>
-<p><b>① 開始する時刻</b><br>最初にあげる時刻です。授乳を記録した後は、前の授乳から数えます。</p>
-<p><b>② あげる順番</b><br>上から順にくり返します。次にあげるものは名前を押して選びます。「次まで」は、次の授乳までの時間です。</p>
+<p><b>① 開始する時刻</b><br>1番目をあげる時刻です。毎日、そこから「次まで」の時間ごとの同じ時刻になります(休憩プランの表と同じ)。予定の30分前より後にあげたら、その回は済みになります。<br>空欄にすると、前の授乳から数えます。</p>
+<p><b>② あげる順番</b><br>上から順にくり返します。開始する時刻が空欄の時は、次にあげるものを名前を押して選びます。「次まで」は、次の授乳までの時間です。</p>
 <p><b>③ 母乳もあげたら</b><br>ミルクのみの回に母乳もあげた時、次をどうするかを選びます。</p>
 <p>最後に「予定を保存する」を押してください。子どもごとに設定します。</p>
+<p><b>反映させたくない授乳</b><br>授乳の画面の「スケジュールに反映させない」にチェックします。声や文字で母乳のみを記録する時は、反映するか聞きます。</p>
 <p class="close">画面をタップすると閉じます</p></div>`;
  el.onclick=el.onkeydown=()=>el.remove();document.body.append(el);el.focus()}
 /* ボタンを押した時は、入力欄にカーソルが残っていても描き直す */
 function planClick(b){planForce=true;try{planClickIn(b)}finally{planForce=false}}
 function planClickIn(b){const{p,k,v}=b.dataset;if(!p)return;if(p[0]==='r'&&p!=='rm')return restClick(p);if(p==='tab'){planTab=k;return planPage()}if(p==='help')return planHelp();const d=planEdit(k);
  const write=cfg=>put({id:'sched-'+k,kid:k,type:'memo',start:PLAN0,text:'スケジュール設定',cfg,upd:Date.now()});
- if(p==='save'){const at=Date.now(),was=planSaved(k);delete planDraft[k];write({on:true,steps:d.steps,gaps:d.gaps,gap:d.gaps[0],keep:d.keep,i:d.i,at,start:d.start||'',startAt:was&&was.start===d.start&&was.startAt?was.startAt:planStartAt(d.start,at)});toast(NAME[k]+'の予定を保存しました');return planPage()}
+ if(p==='save'){const at=Date.now();delete planDraft[k];write({on:true,steps:d.steps,gaps:d.gaps,gap:d.gaps[0],keep:d.keep,i:d.i,at,start:d.start||''});toast(NAME[k]+'の予定を保存しました');return planPage()}
  if(p==='off'){const c=planSaved(k);delete planDraft[k];if(c)write({...c,on:false});return planPage()}
- if(p==='at'){d.i=+v;d.picked=true}
+ if(p==='at'){if(d.start)return toast('開始する時刻があるときは、時刻で決まります');d.i=+v;d.picked=true}
  if(p==='rm'&&d.steps.length>1){d.steps.splice(+v,1);d.gaps.splice(+v,1);if(d.i>+v)d.i--;d.i%=d.steps.length}
  if(p==='add'&&d.steps.length<8){d.steps.push(v);d.gaps.push(d.gaps.at(-1))}
  if(p==='gap'){const[n,x]=v.split(':').map(Number);d.gaps[n]=Math.min(360,Math.max(60,d.gaps[n]+x))}
