@@ -314,7 +314,8 @@ function mark(s){const E=[];
  if(!src.length)return s;
  return s.replace(new RegExp(src.map(r=>'('+r+')').join('|'),'g'),(...m)=>'@'+E[m.slice(1,E.length+1).findIndex(g=>g!==undefined)].c)}
 const HIRA=[['みるく','ミルク'],['ぼにゅう','母乳'],['じゅにゅう','授乳'],['りにゅうしょく','離乳食'],['たいおん','体温'],['おふろ','お風呂'],['もくよく','沐浴'],['さんぽ','散歩'],['めも','メモ']];
-function norm(s){return mark(HIRA.reduce((t,[a,b])=>t.split(a).join(b),s.normalize('NFKC').toLowerCase())).replace(new RegExp(['みんな|全員',...(kidList().length===2?['二人|ふたり|2人|両方とも|両方']:[]),...(kidList().length===3?['三人|さんにん|3人']:[])].join('|'),'g'),'@*')
+const PUMP=/さくぼにゅ[うー]?|サクボニュ[ウー]?|(?:(?:さく|サク|作|朔|柵|削|索|策|窄)|(?:搾|絞|しぼ)(?:った|っといた|り置きの|り)?の?)(?:母乳|ぼにゅう|ボニュウ)|搾乳|さく乳/g;
+function norm(s){return mark(HIRA.reduce((t,[a,b])=>t.split(a).join(b),s.normalize('NFKC').toLowerCase().replace(PUMP,'搾母乳'))).replace(new RegExp(['みんな|全員',...(kidList().length===2?['二人|ふたり|2人|両方とも|両方']:[]),...(kidList().length===3?['三人|さんにん|3人']:[])].join('|'),'g'),'@*')
  .replace(/(右|左|みぎ|ミギ|ひだり|ヒダリ)\s*(?:ご飯|ごはん|御飯)/g,(m,a)=>a+'5分')
  .replace(/(?:みぎ|ミギ)(?=\s*(?:\d|[〇零一二三四五六七八九十]|、|,|。|から|に|も|と|は|で|を|側|がわ|ひだり|ヒダリ|左|$))/g,'右')
  .replace(/(?:ひだり|ヒダリ)(?=\s*(?:\d|[〇零一二三四五六七八九十]|、|,|。|から|に|も|と|は|で|を|側|がわ|右|$))/g,'左')
@@ -368,7 +369,7 @@ function one(s,now,kids){
   if(m=k.match(new RegExp('搾母乳'+NUM))){d.pump=+m[1];k=k.replace(m[0],'')}
   if(m=k.match(new RegExp('ミルク'+NUM))){d.milk=+m[1];k=k.replace(m[0],'')}
   if(!d.pump&&!d.milk&&!d.r&&!d.l&&!d.n&&(m=k.match(/授乳(?:を|は|が|、|\s)*(\d{2,3})(?![\d分時度回:：])/))){d.milk=+m[1];k=k.replace(m[0],'')}
-  if(!d.pump&&!d.milk&&(m=k.match(/(\d+)(ミリ|ml|cc)/)))d[/搾母乳/.test(k)?'pump':'milk']=+m[1];
+  if(!d.pump&&!d.milk&&(m=k.match(/(\d+)(ミリ|ml|cc)/)))d[/母乳/.test(k)&&!/ミルク/.test(k)?'pump':'milk']=+m[1];
   const b=d.r||d.l||d.n,ml=d.milk||d.pump;
   if((d.milk||0)>500||(d.pump||0)>500)return null;
   if(!b&&ml&&(d.milk&&d.pump?false:/足し|追加|たし/.test(s)))return{...base,op:'addMilk',f:d.milk?'milk':'pump',ml,...T};
@@ -697,13 +698,14 @@ const aiPrompt=()=>['あなたは赤ちゃんの育児記録の聞き取り係�
  '二人ともは「ふたり」。名前は必ず上の「」の中の書き方にする。',
  '1つの出来事を1行にする。名前を言っていれば行に書き、言っていなければ書かない。推測で名前や数字を足さない。',
  '時刻は言われたとおり「14時30分」「30分前」「今から」の形で行の先頭に書く。言っていなければ書かない。',
- '文の例: ミルク80 / 右5分 左10分 / 左開始 / おわり / おしっこ / うんち / ねんね / 起きた / 散歩 / 散歩 おわり / 体温36.8 / お風呂 / お薬 ビタミンK2 / 離乳食 おかゆ小さじ2 / メモ ほっぺが赤い / 14時に直して / ミルク 取り消して',
+ '「搾母乳」(さくぼにゅう・搾乳・しぼった母乳)は、ミルクとも直接の母乳とも別のもの。必ず「搾母乳」と書き、ミルクや母乳に直さない。',
+ '文の例: ミルク80 / 搾母乳80 / 右5分 左10分 / 左開始 / おわり / おしっこ / うんち / ねんね / 起きた / 散歩 / 散歩 おわり / 体温36.8 / お風呂 / お薬 ビタミンK2 / 離乳食 おかゆ小さじ2 / メモ ほっぺが赤い / 14時に直して / ミルク 取り消して',
  '名前や時刻だけが聞こえて内容がないときも、聞こえた分だけを1行にする。「今」「いま」は残す。時刻を午前午後や24時間の形に直さない。',
  '1回の発話で名前や時刻を1度だけ言ったときは、それが当てはまる各行に同じように書く。',
  '記録に関係ない声や無音なら lines は空にする。',
  '返事はJSONだけ: {"lines":["1行ずつ"]}'].join('\n').slice(0,4000);
 const WHY={nokey:'AIの鍵が入っていません',busy:'AIが混んでいます(無料の上限)',fetch:'AIを呼ぶ許可がありません',time:'AIの返事がありません',net:'電波かサーバーの不調で送れません'};
-const FIELD={time:'話された時刻だけを、言われたとおりの文字にする(例: 6時 / 18時30分 / 30分前 / 今)。午前午後や24時間の形に直さない。',body:'赤ちゃんの育児記録の内容だけを短い文にする。名前と時刻は書かない(例: ミルク80 / 右5分 左10分 / おしっこ / うんち / ねんね / 体温36.8 / お薬 ビタミンK2)。'};
+const FIELD={time:'話された時刻だけを、言われたとおりの文字にする(例: 6時 / 18時30分 / 30分前 / 今)。午前午後や24時間の形に直さない。',body:'赤ちゃんの育児記録の内容だけを短い文にする。名前と時刻は書かない(「さくぼにゅう」は必ず「搾母乳」と書く。例: ミルク80 / 搾母乳80 / 右5分 左10分 / おしっこ / うんち / ねんね / 体温36.8 / お薬 ビタミンK2)。'};
 let to=null;
 window.fieldStop=()=>{if(to){to=null;drop()}};
 window.fieldMic=(el,kind,btn)=>{if(!canRec()){el.focus();return toast('キーボードのマイクで話してください')}if(st==='rec')return finish();if(st!=='idle')return;to={el,kind,btn};listen()};
@@ -1248,7 +1250,7 @@ filters();
 const asker=document.createElement('div');asker.hidden=true;
 asker.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:12;background:var(--bg);border-top:3px solid var(--go);border-radius:24px 24px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom,0px))';
 document.body.append(asker);
-const NOTNAME=/^[薬右左授母搾体熱散離風沐寝起今午朝昼夕夜深全二三両弟兄終開修訂直取消削間変昨先次前後半分時約]/;
+const NOTNAME=/^[作朔柵削索策窄絞薬右左授母搾体熱散離風沐寝起今午朝昼夕夜深全二三両弟兄終開修訂直取消削間変昨先次前後半分時約]/;
 window.unknownName=t=>{const m=t.normalize('NFKC').match(/^([\u4e00-\u9fff々]{1,6})(?:くん|君|ちゃん)?(?=[\s、,。]|ミルク|授乳|母乳|右|左|みぎ|ひだり|おむつ|おしっこ|うんち|体温|ねんね|お風呂|散歩|離乳食|お薬|薬|くすり|ビタミン)/);
  return m&&window.KIDLIST&&window.KIDLIST.length>1&&!NOTNAME.test(m[1])?m[1]:null};
 window.askName=(word,txt)=>{asker.innerHTML=`<h2 style="margin:0 0 4px">「${esc(word)}」はどの子ですか？</h2><p class="sm">一度選ぶと、次からは聞きません。</p>`+
