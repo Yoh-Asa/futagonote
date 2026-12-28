@@ -790,7 +790,7 @@ const layItem=k=>k==='plan'?['プラン',PLAN_IC]:k==='weight'?['体重',WEIGHT_
 function layTiles(){$('tiles').innerHTML=layOrder().map(k=>{const[n,i]=layItem(k);return`<button data-t="${k}">${i}${n}</button>`}).join('')}
 function layPage(){$('sbody').innerHTML='<div class="hd"><h2>レイアウト</h2></div>'+`<p>${layPick?`<b>${layItem(layPick)[0]}</b> と入れ替えるボタンを押してください`:'入れ替えたいボタンを2つ、順に押してください'}</p>
 <div class="tiles laygrid">${layOrder().map(k=>{const[n,i]=layItem(k);return`<button type="button" data-lay="${k}" class="${k===layPick?'pick':''}" aria-pressed="${k===layPick}">${i}${n}</button>`}).join('')}</div>
-<p class="sm">上の段は大きく表示します。変えるとすぐ保存されます(このスマホだけ)。</p><button type="button" class="soft" data-lay="reset" style="width:100%;min-height:56px">元の順番に戻す</button>`}
+<p class="sm">上の段は大きく表示します。変えるとすぐ保存されます(このスマホだけ)。</p><button type="button" class="soft" data-lay="reset" style="width:100%;min-height:56px">元の順番に戻す</button>`+window.nightHtml()}
 function layClick(k){
  if(k==='reset'){layPick=null;layMem=null;try{localStorage.removeItem('tiles')}catch{}}
  else if(!layPick||layPick===k)layPick=layPick?null:k;
@@ -1432,7 +1432,7 @@ $('sbody').onclick=e=>{const ly=e.target.closest('[data-lay]');if(ly)return layC
 /* アカウント: 共有用パスコードの変更 */
 function accountPage(){
  const field=(id,label,ac)=>`<p style="font-weight:700;margin:10px 0 4px">${label}</p><input class="in" id="${id}" type="password" autocomplete="${ac}" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="50" style="width:100%;box-sizing:border-box" aria-label="${label}">`;
- $('sbody').innerHTML=head('アカウント')+window.nightHtml()+'<h2>招待用URL</h2><p style="font-size:14px">家族に送るURLです。開いたあと、共有用パスコードを入れると使えます。</p><input class="in" id="inv" readonly style="width:100%" aria-label="招待用URL" value="'+location.origin+location.pathname+'#'+window.APP_ID+'"><button class="soft" id="icopy" style="width:100%;margin-top:8px">URLをコピー</button><p id="imsg" role="alert" style="color:var(--go);font-weight:700"></p><h2>子ども</h2><div id="klist"></div><h2>共有用パスコードの変更</h2><p style="font-size:14px">変えると、ほかのスマホでは新しいパスコードの入力が必要になります。</p>'+
+ $('sbody').innerHTML=head('アカウント')+'<h2>招待用URL</h2><p style="font-size:14px">家族に送るURLです。開いたあと、共有用パスコードを入れると使えます。</p><input class="in" id="inv" readonly style="width:100%" aria-label="招待用URL" value="'+location.origin+location.pathname+'#'+window.APP_ID+'"><button class="soft" id="icopy" style="width:100%;margin-top:8px">URLをコピー</button><p id="imsg" role="alert" style="color:var(--go);font-weight:700"></p><h2>子ども</h2><div id="klist"></div><h2>共有用パスコードの変更</h2><p style="font-size:14px">変えると、ほかのスマホでは新しいパスコードの入力が必要になります。</p>'+
   field('pold','今のパスコード','current-password')+field('pnew','新しいパスコード（8文字以上）','new-password')+field('pnew2','確認のため、もう一度','new-password')+
   '<label class="ok"><input type="checkbox" id="psee">入力した文字を表示する</label><p id="pmsg" role="alert" style="color:var(--go);font-weight:700"></p><button class="save" data-s="change">変更する</button>';
  kidList();
@@ -1490,7 +1490,7 @@ nav.innerHTML='<button data-v="top" class="on"><svg class="ic" viewBox="0 0 24 2
 document.body.prepend(nav);
 /* 書きかけがあるときは、移動の前に聞く */
 let dirty=false;
-for(const t of ['input','change'])addEventListener(t,e=>{if(e.target.closest?.('#spage,#gpage'))dirty=true},true);
+for(const t of ['input','change'])addEventListener(t,e=>{if(e.target.closest?.('#spage,#gpage')&&!e.target.matches('[name=nm],#ns,#ne'))dirty=true},true);
 addEventListener('click',e=>{if(e.target.closest?.('[data-g=new],[data-g=back],[data-id],[data-p=save],[data-p=rsave],[data-s=new],[data-s=photo],[data-s=kup],[data-s=knew],[data-s=kdel]'))dirty=false},true);
 function goTab(v){if(dirty&&['spage','gpage'].some(i=>!$(i).hidden&&$(i).querySelector('input,textarea'))&&!confirm('入力中の内容は消えます。移動しますか？'))return;
  dirty=false;close();window.closeGifts();
@@ -1504,7 +1504,7 @@ function goTab(v){if(dirty&&['spage','gpage'].some(i=>!$(i).hidden&&$(i).querySe
  else if(v==='menu'){view='menu';$('spage').hidden=false;window.menuOpen();$('spage').scrollTop=0}
  else if(v==='check'){view='check';$('spage').hidden=false;checkList();$('spage').scrollTop=0}
  else if(v==='acc'){view='acc';$('spage').hidden=false;accountPage();$('spage').scrollTop=0}
- else if(v==='more'){view='more';$('spage').hidden=false;$('sbody').innerHTML=head('その他')+[['plan','スケジュール(授乳の予定)'],['rest','休憩プラン(家族の当番)'],['gift','ご祝儀・お返し'],['layout','レイアウト(トップのボタンの順番)'],['acc','アカウント(暗い画面・招待・お子さん)']].map(([k,n])=>`<button class="soft" data-tab="${k}" style="width:100%;min-height:64px;font-size:18px;margin-bottom:10px">${n}</button>`).join('');$('spage').scrollTop=0}
+ else if(v==='more'){view='more';$('spage').hidden=false;$('sbody').innerHTML=head('その他')+[['plan','スケジュール(授乳の予定)'],['rest','休憩プラン(家族の当番)'],['gift','ご祝儀・お返し'],['layout','レイアウト(ボタンの順番・暗い画面)'],['acc','アカウント(招待・お子さん)']].map(([k,n])=>`<button class="soft" data-tab="${k}" style="width:100%;min-height:64px;font-size:18px;margin-bottom:10px">${n}</button>`).join('');$('spage').scrollTop=0}
  else scrollTo(0,0)}
 window.goTab=goTab;
 /* 「めにゅー」の体重アイコンから開く手入力(保存先は健診の記録と同じ) */
