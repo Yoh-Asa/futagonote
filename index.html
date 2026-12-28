@@ -334,7 +334,8 @@ const groups=F=>F.reduce((a,e)=>{const x=a.at(-1);
 const counts=(cfg,x)=>x.list.every(e=>(e.made||e.start)>=cfg.at)&&x.start>=cfg.at-60*MIN;
 /* 開始する時刻があるときは、毎日同じ時刻の表(休憩プランと同じ)で次を決める。
    予定の30分前より後に授乳があれば、その回は済み。済んでいない回は、間隔の半分を過ぎるまで出し続ける */
-function slot(cfg,G,now){const d=new Date(now-6*60*MIN);d.setHours(6,0,0,0);const base=+d,last=G.at(-1),done=s=>!!last&&last.start>=s-30*MIN;
+function slot(cfg,G,now){const d=new Date(now-6*60*MIN);d.setHours(6,0,0,0);const base=+d,last=G.at(-1),/* 母乳のあとのミルクなどは1回にまとまるので、まとまりの中の最後の記録の時刻で見る */
+ done=s=>!!last&&last.list.at(-1).start>=s-30*MIN;
  const L=[-1,0,1,2].flatMap(x=>dayPlan([{k:0,cfg}],base+x*24*60*MIN));
  const S=cfg.steps,n=S.length,at=L.findIndex((e,j)=>!done(e.t)&&e.t>=now-(L[j+1].t-e.t)/2),next=L[at],prev=L[at-1];
  let i=next.i;const k=last&&kind(last.list);
