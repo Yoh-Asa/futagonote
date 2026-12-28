@@ -115,6 +115,13 @@ header{background:var(--top);margin-top:calc(-1*env(safe-area-inset-top,0px));pa
 .day h1{font-size:22px;font-weight:900;margin:0;text-align:center;line-height:1.2}
 .day button{font-size:22px;width:48px}
 #lday{margin:18px 0 8px;gap:6px}#lday h2{margin:0;flex:1;text-align:center}#lday button{width:64px;min-height:52px}
+#plan1{white-space:pre-line;width:100%;margin-top:8px;padding:10px;font-size:16px;font-weight:900;background:var(--card,#fff);color:var(--ink,#222);border:2px solid var(--go);border-radius:14px}
+#plan1[hidden]{display:none}
+.pnext{border-radius:16px;padding:12px 14px;margin-bottom:10px;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:20px;font-weight:900}.pnext small{width:100%}.pnext b{font-size:26px;width:100%}
+.pcard{border:2px solid var(--line,#8884);border-radius:16px;padding:12px;margin-bottom:14px}.pcard h3{margin:0;display:flex;gap:8px;align-items:center}.pcard h3 i{width:16px;height:16px;border-radius:50%}
+.psteps{list-style:none;padding:0;margin:0}.psteps li{display:flex;gap:6px;margin-bottom:6px}.psteps li button:first-child{flex:1;text-align:left}
+.prow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.prow b{flex:1;text-align:center}.prow button{flex:1 1 auto}
+.pcard [data-p]{min-height:48px}.pcard [data-p].on{background:var(--go);color:var(--goink)}.pcard .save{width:100%;margin-top:14px}
 .kids{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:6px}
 .kid{border-radius:24px;padding:10px 12px;text-align:left;line-height:1.35;opacity:.5;border:3px solid transparent}
 .kid.on{opacity:1;border-color:var(--ink)}
@@ -186,6 +193,7 @@ textarea.in{height:84px;font-weight:500}
 <header><div class="w">
 <div class="day"><button id="prev" aria-label="前の日">‹</button><h1 id="date"></h1><button id="next" aria-label="次の日">›</button></div>
 <button id="both">ふたり一緒に記録する</button>
+<button type="button" id="plan1" hidden></button>
 <div class="kids" id="kids"></div>
 </div></header>
 <main class="w">
@@ -242,7 +250,7 @@ window.removeKid=id=>editKids([{op:'kidDel',id}]);
 window.registerKids=list=>{push({op:'kidInit',list});set('kids',list);applyKids(list)};
 function done(res,sent,ranges){busy=false;
  if(res.error){lock(res.error);return}
- locked=false;loaded=true;warned=false;el('lock').hidden=true;
+ locked=false;loaded=true;warned=false;if([...ranges].some(id=>{const s=subs.get(id),w=s?s.to-s.from:0;return w>4*864e5&&w<6*864e5&&s.to<Date.now()}))window.synced=true;el('lock').hidden=true;
  const ids=new Set(sent.map(o=>o.oid));keep(box().filter(o=>!ids.has(o.oid)));
  if(res.rejected)say('保存できない内容がありました。文字が長すぎないか確認してください');
  const ops=box(),records=overlay(res.records,ops,'set','del');
@@ -297,6 +305,35 @@ addEventListener('online',sync);
 <script>
 /* 話した言葉を記録に変える部分（AIなし・決まった言葉を拾う方式）
    あとでAIに替えるときは、この parse() だけを差し替える */
+/* 授乳の予定。記録だけから「次に誰が・何時に・何を」を計算する(画面には触らない) */
+(function(g){
+const MIN=6e4,JOIN=40*MIN;
+const LABEL={mix:'母乳＋ミルク',milk:'ミルクのみ',breast:'母乳のみ'};
+/* 母乳(直接)があるか、びん(ミルク・搾母乳)があるか。搾母乳はミルクのみに数える */
+const kind=list=>{const br=list.some(e=>(e.r||0)+(e.l||0)+(e.n||0)>0||e.side||e.hint||e.live),
+ bt=list.some(e=>(e.milk||0)+(e.pump||0)>0);return br&&bt?'mix':br?'breast':bt?'milk':null};
+/* 40分以内に始めた記録と、前が終わって30分以内の記録は、1回の授乳にまとめる */
+const groups=F=>F.reduce((a,e)=>{const x=a.at(-1);
+ if(x&&(e.start-x.start<JOIN||e.start-x.end<30*MIN)){x.list.push(e);x.end=Math.max(x.end,e.end||e.start)}else a.push({start:e.start,end:e.end||e.start,list:[e]});return a},[]);
+/* 設定を保存したあとに記録した授乳を数える(保存より1時間より前の時刻の後入れは数えない) */
+const counts=(cfg,x)=>x.list.every(e=>(e.made||e.start)>=cfg.at)&&x.start>=cfg.at-60*MIN;
+function walk(cfg,feeds){
+ const S=cfg.steps,n=S.length,G=groups(feeds.filter(e=>e.type==='feed').sort((a,b)=>a.start-b.start));
+ let i=(cfg.i||0)%n;
+ for(const x of G){if(!counts(cfg,x))continue;let at=i;
+  const k=kind(x.list);
+  if(!cfg.keep&&(k==='mix'||k==='breast')&&S[at]==='milk')for(let d=1;d<n;d++)if(S[(i+d)%n]!=='milk'){at=(i+d)%n;break}
+  i=(at+1)%n}
+ const last=G.at(-1);
+ return{i,step:S[i],due:last?last.start+cfg.gap*MIN:null}}
+/* 古くなった数え始めを、cut の時点まで進める(読み込む7日分で数え続けられるように) */
+function advance(cfg,feeds,cut){const old=feeds.filter(e=>(e.made||e.start)<cut&&e.start<cut);
+ return{...cfg,at:cut,i:walk(cfg,old).i}}
+/* いちばん早い子。30分以内に並んでいたら、いっしょに出す */
+function soonest(list){const L=[...list].sort((a,b)=>(a.due??Infinity)-(b.due??Infinity));
+ return L.length?L.filter(x=>x.due===L[0].due||(x.due!=null&&x.due-L[0].due<=30*MIN)):[]}
+g.FutagoPlan={walk,advance,soonest,kind,LABEL};
+})(typeof window!=='undefined'?window:globalThis);
 (function(g){
 const MIN=6e4,H=36e5;
 const KD={'〇':0,'零':0,'一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};
@@ -454,7 +491,7 @@ function watch(key,from,to){
   mode='db';draw()},()=>{mode='lost';draw()});
 }
 let base=0,batch=null;
-function subNow(){const t=d0(Date.now());if(t===base)return;base=t;watch('now',addD(t,-2),addD(t,30))}
+function subNow(){const t=d0(Date.now());if(t===base)return;base=t;watch('now',addD(t,-2),addD(t,30));watch('planw',addD(t,-7),addD(t,-2))}
 function subDay(){const v=viewDay();if(v<addD(d0(Date.now()),-2))watch('old',v,addD(v,1));else{subs.old?.();delete subs.old}}
 const nid=()=>crypto.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2);
 
@@ -466,6 +503,7 @@ function commit(list,msg,rm=[]){
  if(near.length){msg+=' ／ 10分以内にも記録があります: '+near.map(o=>`${NAME[o.kid]} ${hm(o.start)} ${brief(o)}`).join('、');window.voiceBig=true} // list: 保存後の記録
  const before=[...list.map(e=>[e.id,logs().get(e.id)]),...rm.map(i=>[i,logs().get(i)])].map(([i,o])=>[i,o&&structuredClone(o)]);
  list.forEach(put);rm.forEach(del);
+ planKeep(list);
  if(batch){batch.push([before,msg]);return}
  undoToast(before,msg);
 }
@@ -473,7 +511,7 @@ function undoToast(before,msg){
  toast(msg,()=>{[...before].reverse().forEach(([i,o])=>o?put(o):del(i));toast('元に戻しました')});
 }
 const active=(k,t)=>all().filter(e=>e.kid===k&&e.live&&(!t||e.type===t)).sort((x,y)=>y.start-x.start)[0];
-const latest=(k,t)=>all().filter(e=>k.includes(e.kid)&&(!t||e.type===t)&&e.start<=Date.now()+MIN).sort((x,y)=>y.start-x.start||(y.made||0)-(x.made||0))[0];
+const latest=(k,t)=>all().filter(e=>!e.cfg&&k.includes(e.kid)&&(!t||e.type===t)&&e.start<=Date.now()+MIN).sort((x,y)=>y.start-x.start||(y.made||0)-(x.made||0))[0];
 const nm=ks=>ks.map(k=>NAME[k]).join('と');
 function flush(e,at){if(e.side){e[e.side]=(e[e.side]||0)+Math.max(0,at-e.since)/MIN;e.side=null;e.since=null}return e}
 function start(ks,type,side,at,quiet){
@@ -616,6 +654,7 @@ function draw(){
  const S=D.filter(e=>!e.live&&KIDS.includes(e.kid)&&(window.logFilter?.(e)??true)).sort((x,y)=>y.start-x.start||(y.made||0)-(x.made||0)||(x.kid<y.kid?-1:1));
  $('lh').textContent=`${dt.getMonth()+1}月${dt.getDate()}日やったこと`;$('lnext').disabled=today;$('lnext').style.opacity=today?.25:1;
  $('log').innerHTML=S.map(e=>`<div class="e"><button data-o="${esc(e.id)}" aria-expanded="${open===e.id}"><time>${hm(e.start)}</time>${T[e.type]?.[1]||''}<b>${esc(brief(e))}</b><span class="chip" style="background:${kcol(e.kid)}">${esc(NAME[e.kid]||'')}</span></button>${open===e.id?`<div class="d" style="display:flex;gap:10px"><button class="soft" style="flex:1" data-ed="${esc(e.id)}">直す</button><button class="soft" style="flex:1" data-rm="${esc(e.id)}">消す</button></div>`:''}</div>`).join('')||(window.logFiltered?.()?'<div class="empty">この条件の記録はありません。</div>':'<div class="empty">まだ記録がありません。<br>ボタンか、下の欄で記録できます。</div>');
+ planDraw();
  $('demo').textContent=sample?'見本を閉じて、本番の記録に戻る':'見本の記録を見る';
  $('note').textContent=sample?'これは見本です。ここで押したり話したりしても、本番の記録には残りません。':{wait:'読み込み中です。',db:'記録は、共有用パスコードを知っている人どうしで共有されます。',local:'いまはこの端末の中だけに保存しています。',lost:'共有の接続が切れました。ページを開き直してください。'}[mode];
 }
@@ -761,10 +800,56 @@ $('demo').onclick=()=>{sample=!sample;open=null;$('toast').hidden=true;if(sample
 let shown=d0(Date.now());
 setInterval(()=>{tick();const n=new Date;if(n.getSeconds()===0||d0(n)!==shown){shown=d0(n);subNow();draw()}},1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){subNow();draw()}});
+/* スケジュール(授乳の予定)の画面。設定は 2000年の日付の記録として共有する(サーバーの作り替えが要らない) */
+var PLAN0=946684800000,planDraft={};
+function planSaved(k){return logs().get('sched-'+k)?.cfg||null}
+function planFeeds(k){return all().filter(e=>e.kid===k&&e.type==='feed'&&e.start<=Date.now()+MIN)}
+function planCalc(k,cfg=planSaved(k)){return cfg&&cfg.on&&cfg.steps?.length?window.FutagoPlan.walk(cfg,planFeeds(k)):null}
+function planNext(){return window.FutagoPlan.soonest(KIDS.map(k=>{const p=planCalc(k);return p&&{k,...p}}).filter(Boolean))}
+function planWhen(t){return t==null?'時刻は未定':`${d0(t)===d0(Date.now())?'':d0(t)>d0(Date.now())?'あす ':'きのう '}${hm(t)}${t<Date.now()?'（過ぎています）':''}`}
+function planText(){return planNext().map(x=>`次回：${x.due==null?'時刻未定':hm(x.due)}　${NAME[x.k]}　${window.FutagoPlan.LABEL[x.step]}`).join('\n')}
+/* 名前の上の1行。今日を見ているときだけ */
+function planDraw(){const b=$('plan1');if(!b)return;const t=viewDay()===d0(Date.now())?planText():'';b.hidden=!t;b.textContent=t;
+ if($('planbox')&&!$('spage').hidden)planPage()}
+/* 授乳を記録するとき、数え始めが4日より前なら進めておく(全部読み込めたあとだけ) */
+function planKeep(list){if(!window.synced||sample)return;const cut=addD(d0(Date.now()),-2);
+ for(const k of new Set(list.filter(e=>e.type==='feed').map(e=>e.kid))){const c=planSaved(k);
+  if(c&&c.on&&c.at<addD(d0(Date.now()),-4))put({id:'sched-'+k,kid:k,type:'memo',start:PLAN0,text:'スケジュール設定',cfg:window.FutagoPlan.advance(c,planFeeds(k),cut),upd:Date.now()})}}
+function planEdit(k){if(!planDraft[k]){const c=planSaved(k),p=planCalc(k);
+ planDraft[k]=c?{picked:false,steps:[...c.steps],gap:c.gap,keep:!!c.keep,i:p?p.i:0,changed:false,was:!!c.on}:{steps:['mix','milk'],gap:180,keep:false,i:0,changed:false,was:false}}const d=planDraft[k];
+ /* 自分で「次」を選んでいなければ、いまの記録から数えた「次」にする */
+ if(!d.picked){const c=planSaved(k),p=planCalc(k);if(p&&JSON.stringify(c.steps)===JSON.stringify(d.steps))d.i=p.i}return d}
+function planPage(){
+ const L=window.FutagoPlan.LABEL,next=planNext(),y=$('spage').scrollTop;
+ for(const k of Object.keys(planDraft))if(!planDraft[k].changed)delete planDraft[k];
+ const top=next.length?next.map(x=>`<div class="pnext" style="background:${kcol(x.k)}"><small>次の授乳</small><b>${planWhen(x.due)}</b><span>${esc(NAME[x.k])}</span><span>${L[x.step]}</span></div>`).join(''):'<p class="sm">下で順番を決めて「保存する」を押すと、次の予定がここに出ます。</p>';
+ const card=k=>{const d=planEdit(k),h=Math.floor(d.gap/60),m=d.gap%60,btn=(a,t,on,v='')=>`<button type="button" class="${on?'on':''}" data-p="${a}" data-k="${esc(k)}" data-v="${v}">${t}</button>`;
+  return`<section class="pcard"><h3><i style="background:${kcol(k)}"></i>${esc(NAME[k])}${d.was?'':'（未設定）'}</h3>
+<p>あげる順番（次にあげるものを押してください）</p>
+<ol class="psteps">${d.steps.map((s,i)=>`<li>${btn('at',`${i+1}. ${L[s]}${i===d.i?'　◀次':''}`,i===d.i,i)}${d.steps.length>1?btn('rm','消す',false,i):''}</li>`).join('')}</ol>
+<div class="prow">${Object.entries(L).map(([v,t])=>btn('add','＋'+t,false,v)).join('')}</div>
+<p>授乳の間隔</p><div class="prow">${btn('gap','−30分',false,-30)}<b>${h}時間${m?m+'分':''}</b>${btn('gap','＋30分',false,30)}</div>
+<p>順番がミルクのみの時に、母乳もあげたら</p><div class="prow">${btn('keep','母乳アリの次にする',!d.keep,0)}${btn('keep','順番どおりにする',d.keep,1)}</div>
+<button type="button" class="save" data-p="save" data-k="${esc(k)}">${esc(NAME[k])}の予定を保存する</button>${d.changed?'<p class="sm">まだ保存していません</p>':''}
+${d.was?`<button type="button" class="soft" style="width:100%" data-p="off" data-k="${esc(k)}">予定を出さないようにする</button>`:''}</section>`};
+ $('sbody').innerHTML=`<div class="hd"><h2>スケジュール</h2></div><div id="planbox">${top}${KIDS.map(card).join('')}<p class="sm">搾母乳は「ミルクのみ」に数えます。40分以内に続けた記録は、1回の授乳にまとめます。</p></div>`;
+ $('spage').scrollTop=y}
+function planClick(b){const{p,k,v}=b.dataset;if(!p)return;const d=planEdit(k);
+ const write=cfg=>put({id:'sched-'+k,kid:k,type:'memo',start:PLAN0,text:'スケジュール設定',cfg,upd:Date.now()});
+ if(p==='save'){const at=Date.now();delete planDraft[k];write({on:true,steps:d.steps,gap:d.gap,keep:d.keep,i:d.i,at});toast(NAME[k]+'の予定を保存しました');return planPage()}
+ if(p==='off'){const c=planSaved(k);delete planDraft[k];if(c)write({...c,on:false});return planPage()}
+ if(p==='at'){d.i=+v;d.picked=true}
+ if(p==='rm'&&d.steps.length>1){d.steps.splice(+v,1);if(d.i>+v)d.i--;d.i%=d.steps.length}
+ if(p==='add'&&d.steps.length<8)d.steps.push(v);
+ if(p==='gap')d.gap=Math.min(360,Math.max(60,d.gap+ +v));
+ if(p==='keep')d.keep=v==='1';
+ d.changed=true;planPage()}
+window.planPage=planPage;window.planOpen=()=>{planDraft={};planPage()};window.planClick=planClick;
 window.d0=d0;window.redraw=draw;
+$('plan1').onclick=()=>window.goTab?.('plan');
 draw();
 (async()=>{let db=null;try{db=await window.claude?.use?.('db')}catch{}
- if(db){col=db.collection('logs');subNow();subDay()}
+ if(db){col=db.collection('logs');subNow();subDay();watch('sched',PLAN0,PLAN0+1)}
  else{mode='local';try{for(const e of JSON.parse(localStorage.getItem('logs')||'[]'))real.set(e.id,e)}catch{}draw()}})();
 }
 </script>
@@ -1146,6 +1231,7 @@ $('sbody').addEventListener('change',e=>{if(view==='check'&&$('cd')&&e.target.id
 $('sbody').onclick=e=>{const tb=e.target.closest('[data-tab]');if(tb)return goTab(tb.dataset.tab);const tip=e.target.closest('[data-tip]');if(tip){$(tip.dataset.to).textContent=tips[tip.dataset.tip];return}
  const b=e.target.closest('button');if(!b)return;const s=b.dataset;
  if(s.s==='close')return close();
+ if(view==='plan')return window.planClick(b);
  if(view==='acc'){if(s.s==='change')changePass(b);else if(s.s?.startsWith('k'))kidAct(b);return}
  if(view==='check'){if(s.s==='vphoto'){pvac=true;photoStart()}else if(s.s==='vok')vacAll();else if(s.s==='pre')preVisit();else if(s.s==='cmp')compare(ek);else if(s.cmpk)compare(s.cmpk);else if(s.s==='ai')aiAsk();else if(s.s==='iadd')$('labs').insertAdjacentHTML('beforeend',labRow({}));else if(s.s==='idel'){if(confirm('本当に削除しますか？'))b.closest('.lab').remove()}else if(s.s==='photo')photoStart();else if(s.pk){pk=s.pk;for(const x of b.parentNode.children)x.classList.toggle('on',x===b);for(const x of $('sbody').querySelectorAll('[data-s=cam],[data-s=pick]'))x.disabled=false}
   else if(s.s==='pick'||s.s==='cam'){const f=$(s.s==='cam'?'cfile':'pfile');f.value='';f.click()}else if(s.s==='undo'){if(!sending){strokes.pop();paint();$('pok').checked=false;ready2()}}else if(s.s==='send')photoSend();
@@ -1227,13 +1313,14 @@ for(const t of ['input','change'])addEventListener(t,e=>{if(e.target.closest?.('
 addEventListener('click',e=>{if(e.target.closest?.('[data-g=new],[data-g=back],[data-id],[data-s=new],[data-s=photo],[data-s=kup],[data-s=knew],[data-s=kdel]'))dirty=false},true);
 function goTab(v){if(dirty&&['spage','gpage'].some(i=>!$(i).hidden&&$(i).querySelector('input,textarea'))&&!confirm('入力中の内容は消えます。移動しますか？'))return;
  dirty=false;close();window.closeGifts();
- const tab={sum:'graph',gift:'more',acc:'more'}[v]||v;for(const b of nav.children)b.classList.toggle('on',b.dataset.v===tab);
+ const tab={plan:'more',sum:'graph',gift:'more',acc:'more'}[v]||v;for(const b of nav.children)b.classList.toggle('on',b.dataset.v===tab);
  const on=nav.querySelector('.on');if(on){if(on.offsetLeft<nav.scrollLeft)nav.scrollLeft=on.offsetLeft-10;else if(on.offsetLeft+on.offsetWidth>nav.scrollLeft+nav.clientWidth)nav.scrollLeft=on.offsetLeft+on.offsetWidth-nav.clientWidth+10}
  if(v==='gift')window.openGifts();
  else if(v==='sum'||v==='graph')open(v);
+ else if(v==='plan'){view='plan';$('spage').hidden=false;window.planOpen();$('spage').scrollTop=0}
  else if(v==='check'){view='check';$('spage').hidden=false;checkList();$('spage').scrollTop=0}
  else if(v==='acc'){view='acc';$('spage').hidden=false;accountPage();$('spage').scrollTop=0}
- else if(v==='more'){view='more';$('spage').hidden=false;$('sbody').innerHTML=head('その他')+[['gift','ご祝儀・お返し'],['acc','アカウント(暗い画面・招待・お子さん)']].map(([k,n])=>`<button class="soft" data-tab="${k}" style="width:100%;min-height:64px;font-size:18px;margin-bottom:10px">${n}</button>`).join('');$('spage').scrollTop=0}
+ else if(v==='more'){view='more';$('spage').hidden=false;$('sbody').innerHTML=head('その他')+[['plan','スケジュール(授乳の予定)'],['gift','ご祝儀・お返し'],['acc','アカウント(暗い画面・招待・お子さん)']].map(([k,n])=>`<button class="soft" data-tab="${k}" style="width:100%;min-height:64px;font-size:18px;margin-bottom:10px">${n}</button>`).join('');$('spage').scrollTop=0}
  else scrollTo(0,0)}
 window.goTab=goTab;
 nav.onclick=e=>{const b=e.target.closest('[data-v]');if(b)goTab(b.dataset.v)};
