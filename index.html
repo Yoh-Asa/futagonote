@@ -54,7 +54,7 @@ body.asking #toast{top:10px;bottom:auto!important;z-index:10000}
 .tiles button.dim{filter:grayscale(1);opacity:.45}
 .noplan{display:flex;align-items:center;gap:10px;min-height:52px;margin:0 0 10px;padding:0 12px;border:2px solid #999;border-radius:14px;font-size:17px;font-weight:900}.noplan input{width:26px;height:26px;flex:none}
 #npask{position:fixed;inset:0;z-index:9998;background:#0009;display:flex;align-items:center;justify-content:center;padding:16px}#npask>div{background:var(--card,#fff);color:var(--ink,#222);border-radius:18px;padding:16px;width:100%;max-width:400px}#npask h3{margin:0 0 12px;font-size:18px}#npask button{width:100%;min-height:58px;font-size:18px;margin-top:8px}
-body #sheet #sameb,body #ssame button#sameb{background:#2f5d6b;color:#fff;box-shadow:none}</style></head><body><script>
+body #sheet #sameb,body #ssame button#sameb{background:#2f5d6b;color:#fff;box-shadow:none}#plan1>div.yk{display:block;grid-column:1/-1;text-align:center;font-size:15px;margin-top:2px}body .tiles button:nth-child(12):nth-child(n),#tiles button:nth-child(12){grid-column:span 12}</style></head><body><script>
 /* 記録の置き場所(Apps Script)との受け渡し。置き場所の番号は招待用URLの # の後ろにあり、ここには書かない */
 (function(){
 var KEYS=['key','gifts','growth','kids','cache','outbox','who','logs'];
@@ -388,7 +388,13 @@ function dayPlan(list,dayStart){const out=[],D=24*60;
  for(const{k,cfg}of list){const off=((hhmm(cfg.start)??360)-360+D)%D;let i=0;
   for(let m=off;m<off+D;m+=cfg.gaps?.[i]||cfg.gap,i=(i+1)%cfg.steps.length)out.push({t:dayStart+(m%D)*MIN,k,i,step:cfg.steps[i]})}
  return out.sort((a,b)=>a.t-b.t)}
-g.FutagoPlan={dayPlan,restBlocks,groups,timeline,rest,asleep,walk,advance,soonest,kind,LABEL};
+/* 薬液の交換。いまの交換は記録(yaku=次まで何時間)のいちばん新しいもの。
+   古くて読み込んでいない時は設定(cfg)を使う。読み込み済みなのに記録がなければ、消されたので使わない */
+function yakuNow(cfg,list,now,full){const r=list.filter(e=>e.yaku>0).sort((a,b)=>b.start-a.start||(b.made||0)-(a.made||0))[0];
+ const far=cfg&&cfg.at&&cfg.hours>0&&(!full||cfg.at<now-5*864e5)&&(!r||cfg.at>r.start);
+ const c=far?{at:cfg.at,hours:cfg.hours}:r?{id:r.id,at:r.start,hours:r.yaku}:null;return c&&{...c,due:c.at+c.hours*36e5}}
+function yakuText(t){const d=new Date(t),p=n=>String(n).padStart(2,'0');return`${d.getMonth()+1}月${d.getDate()}日　${p(d.getHours())}:${p(d.getMinutes())}`}
+g.FutagoPlan={yakuNow,yakuText,dayPlan,restBlocks,groups,timeline,rest,asleep,walk,advance,soonest,kind,LABEL};
 })(typeof window!=='undefined'?window:globalThis);
 (function(g){
 const MIN=6e4,H=36e5;
@@ -531,8 +537,8 @@ const viewDay=()=>day??d0(Date.now());
 /* 保存 */
 const saveLocal=()=>{try{localStorage.setItem('logs',JSON.stringify([...real.values()]))}catch{}};
 const chain={};
-function put(o){const e=structuredClone(o);logs().set(e.id,e);if(!sample)send(e.id,()=>col.doc(e.id).set(e));draw()}
-function del(id){logs().delete(id);if(!sample)send(id,()=>col.doc(id).delete());draw()}
+function put(o){const e=structuredClone(o);logs().set(e.id,e);if(e.yaku)queueMicrotask(()=>window.yakuSync?.(e.id,e.start));if(!sample)send(e.id,()=>col.doc(e.id).set(e));draw()}
+function del(id){if(logs().get(id)?.yaku){const at=logs().get(id).start;queueMicrotask(()=>window.yakuSync?.(id,at))}logs().delete(id);if(!sample)send(id,()=>col.doc(id).delete());draw()}
 function send(id,fn){
  if(!col){saveLocal();return}
  chain[id]=(chain[id]||Promise.resolve()).then(fn).catch(async e=>{
@@ -553,7 +559,7 @@ function subDay(){const v=viewDay();if(v<addD(d0(Date.now()),-2))watch('old',v,a
 const nid=()=>crypto.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2);
 
 /* 操作 */
-const sure=e=>confirm(`本当に削除しますか？\n${NAME[e.kid]||''} ${hm(e.start)} ${brief(e)}`);
+const sure=e=>confirm(`本当に削除しますか？\n${e.yaku?'':NAME[e.kid]||''} ${hm(e.start)} ${brief(e)}`);
 function toast(msg,un){undo=un||null;const big=!!(un&&window.voiceBig)&&!/消しました|直しました/.test(msg);if(un)window.voiceBig=false;if(big)undo=()=>{if(confirm(`本当に削除しますか？\n${msg}`))un();else{window.voiceBig=true;toast(msg,un)}};$('toast').classList.toggle('big',big);$('toast').lastChild.textContent=big?'ちがう(消す)':'取り消す';$('toast').firstChild.textContent=msg;$('toast').lastChild.hidden=!un;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,big?20000:8000)}
 function commit(list,msg,rm=[]){
  const near=list.flatMap(e=>e.type==='memo'||logs().has(e.id)?[]:all().filter(o=>o.kid===e.kid&&o.type===e.type&&!rm.includes(o.id)&&Math.abs(o.start-e.start)<10*MIN).slice(0,1));
@@ -568,7 +574,7 @@ function undoToast(before,msg){
  toast(msg,()=>{[...before].reverse().forEach(([i,o])=>o?put(o):del(i));toast('元に戻しました')});
 }
 const active=(k,t)=>all().filter(e=>e.kid===k&&e.live&&(!t||e.type===t)).sort((x,y)=>y.start-x.start)[0];
-const latest=(k,t)=>all().filter(e=>!e.cfg&&k.includes(e.kid)&&(!t||e.type===t)&&e.start<=Date.now()+MIN).sort((x,y)=>y.start-x.start||(y.made||0)-(x.made||0))[0];
+const latest=(k,t)=>all().filter(e=>!e.cfg&&!e.yaku&&k.includes(e.kid)&&(!t||e.type===t)&&e.start<=Date.now()+MIN).sort((x,y)=>y.start-x.start||(y.made||0)-(x.made||0))[0];
 const nm=ks=>ks.map(k=>NAME[k]).join('と');
 function flush(e,at){if(e.side){e[e.side]=(e[e.side]||0)+Math.max(0,at-e.since)/MIN;e.side=null;e.since=null}return e}
 function start(ks,type,side,at,np){
@@ -687,6 +693,7 @@ function askMore(txt,items){
   if(d.m==='no'){closeAsk();$('say').value=txt.replace(/\n/g,'、')}};
  show()}
 function hear(txt,asked){txt=txt.trim();if(!txt)return;
+ if(window.yakuOn?.()&&/薬液|やくえき/.test(txt)&&!/\n|ミルク|授乳|母乳|おむつ|おしっこ|うんち|体温|ねんね/.test(txt)){$('say').value='';window.yakuGo();return}
  const lines=txt.split('\n').map(l=>l.trim()).filter(Boolean),first=lines.flatMap(l=>FutagoParse.parse(l,Date.now()));
  /* 知らない漢字で始まっていたら、どの子かを一度だけ聞く */
  const unknown=!asked&&first.every(c=>!c.kids)&&window.unknownName?.(txt);
@@ -725,7 +732,7 @@ function draw(){
  tick();
  const S=D.filter(e=>!e.live&&KIDS.includes(e.kid)&&(window.logFilter?.(e)??true)).sort((x,y)=>y.start-x.start||(y.made||0)-(x.made||0)||(x.kid<y.kid?-1:1));
  $('lh').textContent=`${dt.getMonth()+1}月${dt.getDate()}日やったこと`;$('lnext').disabled=today;$('lnext').style.opacity=today?.25:1;
- $('log').innerHTML=S.map(e=>`<div class="e"><button data-o="${esc(e.id)}" aria-expanded="${open===e.id}"><time>${hm(e.start)}</time>${T[e.type]?.[1]||''}<b>${esc(brief(e))}</b><span class="chip" style="background:${kcol(e.kid)}">${esc(NAME[e.kid]||'')}</span></button>${open===e.id?`<div class="d" style="display:flex;gap:10px"><button class="soft" style="flex:1" data-ed="${esc(e.id)}">直す</button><button class="soft" style="flex:1" data-rm="${esc(e.id)}">消す</button></div>`:''}</div>`).join('')||(window.logFiltered?.()?'<div class="empty">この条件の記録はありません。</div>':'<div class="empty">まだ記録がありません。<br>ボタンか、下の欄で記録できます。</div>');
+ $('log').innerHTML=S.map(e=>`<div class="e"><button data-o="${esc(e.id)}" aria-expanded="${open===e.id}"><time>${hm(e.start)}</time>${e.yaku?window.yakuIc||'':T[e.type]?.[1]||''}<b>${esc(brief(e))}</b>${e.yaku?'':`<span class="chip" style="background:${kcol(e.kid)}">${esc(NAME[e.kid]||'')}</span>`}</button>${open===e.id?`<div class="d" style="display:flex;gap:10px"><button class="soft" style="flex:1" data-ed="${esc(e.id)}">直す</button><button class="soft" style="flex:1" data-rm="${esc(e.id)}">消す</button></div>`:''}</div>`).join('')||(window.logFiltered?.()?'<div class="empty">この条件の記録はありません。</div>':'<div class="empty">まだ記録がありません。<br>ボタンか、下の欄で記録できます。</div>');
  planDraw();
  $('demo').textContent=sample?'見本を閉じて、本番の記録に戻る':'見本の記録を見る';
  $('note').textContent=sample?'これは見本です。ここで押したり話したりしても、本番の記録には残りません。':{wait:'読み込み中です。',db:'記録は、共有用パスコードを知っている人どうしで共有されます。',local:'いまはこの端末の中だけに保存しています。',lost:'共有の接続が切れました。ページを開き直してください。'}[mode];
@@ -784,14 +791,22 @@ $('sheet').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const s
  else if(s.go){const k=F.kids,t=F.type,np=!!$('noplan')?.checked;shut();start(k,t,s.go,Date.now(),np)}};
 $('veil').onclick=shut;document.addEventListener('keydown',e=>{if(e.key==='Escape')shut()});
 /* トップのボタン。上の段3つ(大きい)・中の段3つ・下の段4つ。順番はこの端末に覚える */
-const LAY_KEYS=['feed','diaper','sleep','temp','weight','med','plan','walk','food','bath','memo'];
+const LAY_KEYS=['feed','diaper','sleep','temp','weight','med','plan','walk','food','bath','memo','yaku'];
 const PLAN_IC=sv('<rect x="6" y="7" width="28" height="28" rx="5" fill="#fff" stroke="#8a7aa5" stroke-width="2"/><path d="M6 14h28v-2a5 5 0 0 0-5-5H11a5 5 0 0 0-5 5z" fill="#8a7aa5"/><path d="M12 21h6M22 21h6M12 28h6M22 28h6" stroke="#f28b50" stroke-width="3" stroke-linecap="round"/>');
 let layPick=null,layMem=null;
 function layOrder(){let a=layMem;if(!a){try{a=JSON.parse(localStorage.getItem('tiles'))}catch{}}
  a=(Array.isArray(a)?a:[]).filter((k,i,x)=>LAY_KEYS.includes(k)&&x.indexOf(k)===i);return[...a,...LAY_KEYS.filter(k=>!a.includes(k))]}
 const WEIGHT_IC=sv('<rect x="6" y="9" width="28" height="26" rx="6" fill="#1baf7a"/><circle cx="20" cy="19" r="7" fill="#fff"/><path d="M20 19l4-4" stroke="#e8476f" stroke-width="2.5" stroke-linecap="round"/>');
-const layItem=k=>k==='plan'?['プラン',PLAN_IC]:k==='weight'?['体重',WEIGHT_IC]:T[k];
-function layTiles(){$('tiles').innerHTML=layOrder().map(k=>{const[n,i]=layItem(k);return`<button data-t="${k}">${i}${n}</button>`}).join('')}
+const YAKU_IC=sv('<path d="M15 5h10v6l4 5v17a3 3 0 0 1-3 3H14a3 3 0 0 1-3-3V16l4-5z" fill="#fff" stroke="#3f8fb5" stroke-width="2.5" stroke-linejoin="round"/><path d="M12 22h16v11a2 2 0 0 1-2 2H14a2 2 0 0 1-2-2z" fill="#7cc4e0"/><rect x="14" y="4" width="12" height="4" rx="1.5" fill="#3f8fb5"/>');
+window.yakuIc=YAKU_IC;
+/* 薬液の欄は、使う人だけ出す(このスマホだけ) */
+let yakuMem=null;
+function yakuOn(){if(yakuMem===null){try{yakuMem=localStorage.getItem('yaku')==='1'}catch{yakuMem=false}}return yakuMem}
+window.yakuOn=yakuOn;
+const layShown=()=>layOrder().filter(k=>k!=='yaku'||yakuOn());
+function yakuHtml(){const on=yakuOn();return`<div class="row"><h3 class="layh">●薬液の欄</h3><div class="seg">${[['yakushow','表示する',on],['yakuhide','表示しない',!on]].map(([k,n,x])=>`<button type="button" data-lay="${k}" class="${x?'on':''}" aria-pressed="${x}">${n}</button>`).join('')}</div></div>`}
+const layItem=k=>k==='yaku'?['薬液',YAKU_IC]:k==='plan'?['プラン',PLAN_IC]:k==='weight'?['体重',WEIGHT_IC]:T[k];
+function layTiles(){$('tiles').innerHTML=layShown().map(k=>{const[n,i]=layItem(k);return`<button data-t="${k}">${i}${n}</button>`}).join('')}
 /* 下の「押して話す」と入力欄は、使わない人は消せる(このスマホだけ) */
 let barMem=null;
 function barOff(){if(barMem===null){try{barMem=localStorage.getItem('nobar')==='1'}catch{barMem=false}}return barMem}
@@ -799,9 +814,10 @@ function barApply(){document.body?.classList.toggle('nobar',barOff())}
 barApply();
 function barHtml(){const off=barOff();return`<div class="row"><h3 class="layh">●下の「押して話す」と入力欄</h3><div class="seg">${[['barshow','表示する',!off],['barhide','消す',off]].map(([k,n,on])=>`<button type="button" data-lay="${k}" class="${on?'on':''}" aria-pressed="${on}">${n}</button>`).join('')}</div></div>`}
 function layPage(){$('sbody').innerHTML='<div class="hd"><h2>レイアウト</h2></div>'+`<h3 class="layh">●ボタンの並び順</h3><p>${layPick?`<b>${layItem(layPick)[0]}</b> と入れ替えるボタンを押してください`:'入れ替えたいボタンを2つ、順に押してください'}</p>
-<div class="tiles laygrid">${layOrder().map(k=>{const[n,i]=layItem(k);return`<button type="button" data-lay="${k}" class="${k===layPick?'pick':''}" aria-pressed="${k===layPick}">${i}${n}</button>`}).join('')}</div>
-<p class="sm">上の段は大きく表示します。変えるとすぐ保存されます(このスマホだけ)。</p><button type="button" class="soft" data-lay="reset" style="width:100%;min-height:56px">元の順番に戻す</button>`+barHtml()+window.nightHtml()}
+<div class="tiles laygrid">${layShown().map(k=>{const[n,i]=layItem(k);return`<button type="button" data-lay="${k}" class="${k===layPick?'pick':''}" aria-pressed="${k===layPick}">${i}${n}</button>`}).join('')}</div>
+<p class="sm">上の段は大きく表示します。変えるとすぐ保存されます(このスマホだけ)。</p><button type="button" class="soft" data-lay="reset" style="width:100%;min-height:56px">元の順番に戻す</button>`+yakuHtml()+barHtml()+window.nightHtml()}
 function layClick(k){
+ if(k==='yakushow'||k==='yakuhide'){yakuMem=k==='yakushow';layPick=null;try{yakuMem?localStorage.setItem('yaku','1'):localStorage.removeItem('yaku')}catch{}layTiles();window.planRedraw?.();return layPage()}
  if(k==='barshow'||k==='barhide'){barMem=k==='barhide';try{barMem?localStorage.setItem('nobar','1'):localStorage.removeItem('nobar')}catch{}barApply();return layPage()}
  if(k==='reset'){layPick=null;layMem=null;try{localStorage.removeItem('tiles')}catch{}}
  else if(!layPick||layPick===k)layPick=layPick?null:k;
@@ -809,13 +825,13 @@ function layClick(k){
  layTiles();window.planDim?.();layPage()}
 window.layOpen=()=>{layPick=null;layPage()};
 layTiles();
-$('tiles').onclick=e=>{const b=e.target.closest('[data-t]');if(b)b.dataset.t==='plan'?window.goTab('rest'):b.dataset.t==='weight'?window.goTab('menu'):form(b.dataset.t)};
+$('tiles').onclick=e=>{const b=e.target.closest('[data-t]');if(b)b.dataset.t==='plan'?window.goTab('rest'):b.dataset.t==='weight'?window.goTab('menu'):b.dataset.t==='yaku'?window.yakuGo():form(b.dataset.t)};
 const setWho=k=>{who=k;try{localStorage.setItem('who',k)}catch{}draw()};
 $('kids').onclick=e=>{const b=e.target.closest('[data-k]');if(b)setWho(b.dataset.k)};
 $('both').onclick=()=>setWho('b');
 $('runs').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;const x=logs().get(b.dataset.id),r=b.dataset.r;if(!x)return;
  if(r==='m')toMilk([x.kid],Date.now());else if(r==='x')stop([x.kid],x.type,Date.now());else if(x.side!==r)start([x.kid],'feed',r,Date.now());else commit([flush(structuredClone(x),Date.now())],`${NAME[x.kid]} 授乳を一時停止しました`)};
-$('log').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.rm){const x=logs().get(b.dataset.rm);if(x&&sure(x))commit([],`${NAME[x.kid]} ${T[x.type][0]} ${hm(x.start)} を消しました`,[x.id]);return}if(b.dataset.ed)form(logs().get(b.dataset.ed).type,{ids:[b.dataset.ed]});else{open=open===b.dataset.o?null:b.dataset.o;draw()}};
+$('log').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.rm){const x=logs().get(b.dataset.rm);if(x&&sure(x))commit([],`${x.yaku?'薬液交換':NAME[x.kid]+' '+T[x.type][0]} ${hm(x.start)} を消しました`,[x.id]);return}if(b.dataset.ed&&logs().get(b.dataset.ed)?.yaku)window.yakuGo(b.dataset.ed);else if(b.dataset.ed)form(logs().get(b.dataset.ed).type,{ids:[b.dataset.ed]});else{open=open===b.dataset.o?null:b.dataset.o;draw()}};
 const go=n=>{const v=addD(viewDay(),n);if(v>d0(Date.now()))return;day=v===d0(Date.now())?null:v;open=null;subDay();draw()};
 $('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);
 const lgo=n=>{const y=$('lday').getBoundingClientRect?.().top;go(n);if(y!=null)window.scrollBy?.(0,$('lday').getBoundingClientRect().top-y)};
@@ -907,11 +923,24 @@ function planCalc(k,cfg=planSaved(k)){return cfg&&cfg.on&&cfg.steps?.length?wind
 function planNext(){return window.FutagoPlan.soonest(KIDS.map(k=>{const p=planCalc(k);return p&&{k,...p}}).filter(Boolean))}
 const planLate=x=>x.due!=null&&x.due<Date.now();/* 時刻を過ぎた予定は赤字 */
 function planLine(x,i){return`<div${planLate(x)?' class="late"':''}><span>${i?'':'次回：'}</span><b>${x.due==null?'時刻未定':hm(x.due)}</b><span>${esc(NAME[x.k])}</span><span>${window.FutagoPlan.LABEL[x.step]}</span></div>`}
+/* 薬液の交換(子どもは選ばない)。記録は「やったこと」に残し、期限は次回の一番下に出す */
+const yakuCfg=()=>logs().get('sched-yaku')?.cfg||null;
+const yakuState=()=>window.FutagoPlan.yakuNow(yakuCfg(),all(),Date.now(),!!window.synced);
+window.yaku={state:yakuState,rec:id=>id?logs().get(id):null,hours:()=>yakuState()?.hours||yakuCfg()?.hours||24,
+ save(at,hours,id){const old=id?logs().get(id):null,rec={id:old?old.id:nid(),kid:old?.kid||KIDS[0],type:'memo',start:at,made:old?.made||Date.now(),text:'薬液交換',yaku:hours};
+  commit([rec],old?'薬液の交換を直しました':'薬液の交換を記録しました');}};
+/* 薬液の記録を足した・直した・消した・取り消した時は、設定も合わせる(消した期限があとで戻らないように)。
+   このスマホで操作した時だけ。同期で届いた分は直さない */
+window.yakuSync=(id,at)=>{const c=yakuCfg();if(c?.at&&id!==c.id&&!(at>=c.at))return;
+ const s=window.FutagoPlan.yakuNow(null,all(),Date.now(),true),cfg=s?{id:s.id,at:s.at,hours:s.hours}:{hours:c?.hours};
+ if(c&&c.id===cfg.id&&c.at===cfg.at&&c.hours===cfg.hours)return;
+ put({id:'sched-yaku',kid:KIDS[0],type:'memo',start:PLAN0,text:'薬液の設定',cfg,upd:Date.now()})};
 /* 名前の上の1行。今日を見ているときだけ */
 /* スケジュールを入れていない間は「プラン」をグレーにする */
 function planDim(){document.querySelector('#tiles [data-t=plan]')?.classList.toggle('dim',!planList().length)}
-window.planDim=planDim;
-function planDraw(){planDim();const b=$('plan1');if(!b)return;const t=viewDay()===d0(Date.now())?planNext().map(planLine).join(''):'';b.hidden=!t;b.innerHTML=t;
+window.planDim=planDim;window.planRedraw=()=>planDraw();
+function planDraw(){planDim();const b=$('plan1');if(!b)return;const today=viewDay()===d0(Date.now()),y=today&&window.yakuOn?.()?yakuState():null;
+ const t=(today?planNext().map(planLine).join(''):'')+(y?`<div class="yk${y.due<Date.now()?' late':''}"><span>薬液次回交換期限</span> <span>${window.FutagoPlan.yakuText(y.due)}</span></div>`:'');b.hidden=!t;b.innerHTML=t;
  if($('planbox')&&!$('spage').hidden)planPage();if($('restbox')&&!$('spage').hidden)restPage()}
 /* 授乳を記録するとき、数え始めが4日より前なら進めておく(全部読み込めたあとだけ) */
 function planKeep(list){if(!window.synced||sample)return;const cut=addD(d0(Date.now()),-2);
@@ -1031,7 +1060,7 @@ document.addEventListener('input',e=>{const s=e.target.dataset||{},d=restDraft;i
  if(e.target.id==='rnote')d.note=e.target.value;else if(s.rn)d.people[+s.rn].name=e.target.value;else if(s.rf)d.people[+s.rf].from=e.target.value;else if(s.rt)d.people[+s.rt].to=e.target.value});
 window.restPage=restPage;window.restOpen=()=>{restDraft=null;restPage()};
 window.d0=d0;window.redraw=draw;
-$('plan1').onclick=()=>window.goTab?.('plan');
+$('plan1').onclick=e=>e.target.closest('.yk')?window.yakuGo?.():window.goTab?.('plan');
 draw();
 (async()=>{let db=null;try{db=await window.claude?.use?.('db')}catch{}
  if(db){col=db.collection('logs');subNow();subDay();watch('sched',PLAN0,PLAN0+1)}
@@ -1333,7 +1362,7 @@ function preVisit(){let k=KIDS.includes(ek)?ek:KIDS[0],days=7,docs=null,un=null,
  const p=document.createElement('div');p.id='pre';document.body.appendChild(p);
  const names=()=>(window.KIDLIST||[]).flatMap(c=>[c.name,c.kana,...String(c.alias||'').split(/[、,\s]+/),...(c.more||[])]).filter(Boolean).sort((a,b)=>b.length-a.length);
  const hide=t=>names().reduce((a,x)=>a.split(x).join('○'),String(t));
- const facts=()=>{const from=window.d0(Date.now())-(days-1)*864e5,L=docs.filter(e=>e.kid===k&&e.start>=from),n=new Set(L.map(e=>window.d0(e.start))).size;
+ const facts=()=>{const from=window.d0(Date.now())-(days-1)*864e5,L=docs.filter(e=>e.kid===k&&!e.yaku&&e.start>=from),n=new Set(L.map(e=>window.d0(e.start))).size;
   if(!n)return[];const of=t=>L.filter(e=>e.type===t),sum=(a,f)=>a.reduce((s,e)=>s+(f(e)||0),0),per=v=>Math.round(v/n*10)/10,md=t=>{const d=new Date(t);return`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
   const F=of('feed'),D=of('diaper'),S=of('sleep').filter(e=>e.end),T=of('temp').filter(e=>e.temp).sort((a,b)=>a.start-b.start),out=[['記録がある日',`${n}日（下は1日の平均）`]];
   if(F.length)out.push(['授乳',`${per(F.length)}回　ミルク ${Math.round(sum(F,e=>(e.milk||0)+(e.pump||0))/n)}ml　母乳 ${Math.round(sum(F,e=>(e.r||0)+(e.l||0)+(e.n||0))/n)}分`]);
@@ -1528,7 +1557,27 @@ function weightPage(){mnDate=mnDate||ymd(new Date());const g=isG(mnKid,mnDate),o
 <div class="row"><label for="mw">${g?'体重（g）　例 3250':'体重（kg）　例 5.25'}</label><input class="in" id="mw" type="number" inputmode="decimal" min="0" step="${g?1:.001}" value="${old&&old.weight?wt(old.weight,g):''}" style="font-size:26px;min-height:60px"></div>
 <p id="merr" role="status" style="color:var(--go);font-weight:700">${esc(mnMsg)}</p><button type="button" class="save" data-mn="save" style="width:100%;min-height:60px">保存する</button><button type="button" class="soft" data-mn="back" style="width:100%;margin-top:8px">戻る</button>`+
  (L.length?'<h3 style="margin:16px 0 6px">これまでの体重</h3>'+L.map(x=>{const u=isG(mnKid,x.date);return`<p style="display:flex;justify-content:space-between;margin:0;padding:8px 4px;border-bottom:1px solid rgba(128,128,128,.3)"><span>${x.date.replace(/-/g,'/')}</span><b>${wt(x.weight,u)}${u?'g':'kg'}</b></p>`}).join(''):'')}
+/* 「めにゅー」の薬液。子どもは選ばない */
+let ykId='',ykArg=null;
+window.yakuGo=id=>{ykArg={id:id||''};goTab('menu')};
+const ykLocal=t=>{const d=new Date(t);return new Date(t-d.getTimezoneOffset()*6e4).toISOString().slice(0,16)};
+function ykShow(){const at=new Date($('ya').value).getTime(),h=Number($('yh').value);
+ $('ydue').textContent=at&&h>0?'次回交換期限　'+window.FutagoPlan.yakuText(at+h*36e5):''}
+function yakuPage(){const old=window.yaku.rec(ykId),at=old?old.start:Date.now(),h=old?old.yaku:window.yaku.hours();
+ $('sbody').innerHTML=head('薬液')+`<div class="row"><label for="ya">交換した時間</label><input class="in" id="ya" type="datetime-local" value="${ykLocal(at)}"></div>
+<div class="row"><label for="yh">次の交換まで（時間）</label><div class="step"><button type="button" data-mn="yminus">−1</button><input id="yh" type="number" inputmode="numeric" min="1" max="720" step="1" value="${h}"><button type="button" data-mn="yplus">＋1</button></div></div>
+<p id="ydue" role="status" style="text-align:center;font-weight:900;font-size:18px"></p><p id="merr" role="status" style="color:var(--go);font-weight:700"></p>
+<button type="button" class="save" data-mn="ysave" style="width:100%;min-height:60px">保存する</button><button type="button" class="soft" data-mn="back" style="width:100%;margin-top:8px">戻る</button>`;
+ ykShow()}
+function yakuClick(m){
+ if(m==='yminus'||m==='yplus'){const i=$('yh');i.value=Math.min(720,Math.max(1,(Math.round(+i.value)||0)+(m==='yplus'?1:-1)));dirty=true;return ykShow()}
+ const at=new Date($('ya').value).getTime(),h=Number($('yh').value);
+ const err=!at?'交換した時間を入れてください':at>Date.now()+10*6e4?'交換した時間が先の時刻になっています':!Number.isInteger(h)||h<1||h>720?'次の交換までは 1〜720 の時間で入れてください':'';
+ if(err){$('merr').textContent=err;return}
+ dirty=false;window.yaku.save(at,h,ykId);goTab('top')}
+$('sbody').addEventListener('input',e=>{if(view==='menu'&&(e.target.id==='ya'||e.target.id==='yh'))ykShow()});
 function menuClick(b){const s=b.dataset;mnMsg='';
+ if(s.mn&&s.mn[0]==='y')return yakuClick(s.mn);
  if(s.mnkid){mnKid=s.mnkid;return weightPage()}
  if(s.mn==='back'){dirty=false;return goTab('top')}
  const date=$('md').value,g=isG(mnKid,date),v=Number($('mw').value),kg=g?v/1000:v;
@@ -1538,7 +1587,7 @@ function menuClick(b){const s=b.dataset;mnMsg='';
  window.growth.put(old?{...old,weight:kg}:{id:Date.now().toString(36)+Math.random().toString(36).slice(2),kid:mnKid,date,weight:kg,height:0,head:0,chest:0});
  dirty=false;mnMsg=`${NAME[mnKid]}の体重を保存しました`;weightPage()}
 $('sbody').addEventListener('change',e=>{if(view==='menu'&&e.target.id==='md'&&e.target.value){mnDate=e.target.value;mnMsg='';weightPage()}});
-window.menuOpen=()=>{mnMsg='';mnDate='';if(!KIDS.includes(mnKid))mnKid=KIDS[0];weightPage()};
+window.menuOpen=()=>{if(ykArg){ykId=ykArg.id;ykArg=null;return yakuPage()}mnMsg='';mnDate='';if(!KIDS.includes(mnKid))mnKid=KIDS[0];weightPage()};
 
 nav.onclick=e=>{const b=e.target.closest('[data-v]');if(b)goTab(b.dataset.v)};
 /* きょうやったことの絞り込み(子ども・項目) */
@@ -1550,7 +1599,7 @@ function filters(){if(fk!=='all'&&!KIDS.includes(fk))fk='all';
  const x=[...fbox.children].map(c=>c.scrollLeft);
  fbox.innerHTML=(KIDS.length>1?row([['all','全員'],...KIDS.map(k=>[k,esc(NAME[k])])],fk,'fk','子どもで絞り込み'):'')+row(TYPES,ft,'ft','項目で絞り込み');
  [...fbox.children].forEach((c,i)=>c.scrollLeft=x[i]||0)}
-window.logFilter=e=>(fk==='all'||e.kid===fk)&&(ft==='all'||e.type===ft);
+window.logFilter=e=>(fk==='all'||e.yaku||e.kid===fk)&&(ft==='all'||e.type===ft);
 window.logFiltered=()=>fk!=='all'||ft!=='all';
 fbox.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.fk)fk=b.dataset.fk;else ft=b.dataset.ft;filters();window.redraw?.()};
 filters();
