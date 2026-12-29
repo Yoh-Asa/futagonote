@@ -357,8 +357,10 @@ function walk(cfg,feeds,now=Date.now()){
  const last=G.at(-1),gap=cfg.gaps?.[(i-1+n)%n]||cfg.gap;
  return{i,step:S[i],used,due:last?last.start+gap*MIN:timed?firstTime(cfg):null}}
 /* 古くなった数え始めを、cut の時点まで進める(読み込む7日分で数え続けられるように) */
-function advance(cfg,feeds,cut){const old=feeds.filter(e=>(e.made||e.start)<cut&&e.start<cut);
- return{...cfg,at:cut,i:walk(cfg,old).i,seq:1}}
+function advance(cfg,feeds,cut){const next={...cfg,at:cut,seq:1};
+ /* 進めた後に数えられなくなる回を、まとまりのまま数えておく(朝6時をまたぐ授乳や後入れで順番がずれないように) */
+ const drop=groups(feeds.filter(e=>e.type==='feed').sort((a,b)=>a.start-b.start)).filter(x=>!counts(next,x)).flatMap(x=>x.list);
+ return{...next,i:walk(cfg,drop).i}}
 /* いちばん早い子。30分以内に並んでいたら、いっしょに出す */
 function soonest(list){const L=[...list].sort((a,b)=>(a.due??Infinity)-(b.due??Infinity));
  return L.length?L.filter(x=>x.due===L[0].due||(x.due!=null&&x.due-L[0].due<=30*MIN)):[]}
