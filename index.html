@@ -723,7 +723,7 @@ function draw(){
  $('date').textContent=(today?'きょう ':'')+`${dt.getMonth()+1}月${dt.getDate()}日（${'日月火水木金土'[dt.getDay()]}）`;
  $('next').disabled=today;$('next').style.opacity=today?.25:1;
  const D=L.filter(e=>e.start>=v&&e.start<end);
- $('kids').innerHTML=KIDS.map(k=>{const M=D.filter(e=>e.kid===k),f=L.filter(e=>e.kid===k&&e.type==='feed').sort((x,y)=>y.start-x.start)[0],sum=(t,g)=>M.filter(e=>e.type===t).reduce((s,e)=>s+g(e),0);
+ $('kids').innerHTML=KIDS.map(k=>{const M=D.filter(e=>e.kid===k&&!e.noplan),f=L.filter(e=>e.kid===k&&e.type==='feed'&&(!e.noplan||e.live)).sort((x,y)=>y.start-x.start)[0],sum=(t,g)=>M.filter(e=>e.type===t).reduce((s,e)=>s+g(e),0);
   const bm=sum('feed',e=>{const[r,l]=br(e);return r+l+(e.n||0)});
   return`<button class="kid ${cur()===k||cur()==='b'?'on':''}" style="background:${kcol(k)};--kc:${kcol(k)}" data-k="${k}" aria-pressed="${cur()===k||cur()==='b'}"><span class="n">${esc(NAME[k])}</span><small>${window.age?.(k)||""}</small><span class="ago">${!today?'':!f?'授乳の記録なし':f.live?'授乳中':'授乳から '+dur((now-f.start)/MIN)}</span><small>母乳 ${dur(bm)}<br>ミルク ${sum('feed',e=>e.milk||0)}ml<br>搾母乳 ${sum('feed',e=>e.pump||0)}ml<br>おむつ ${sum('diaper',()=>1)}回（うんち ${sum('diaper',e=>e.poo?1:0)}）</small></button>`}).join('');
  const all2=KIDS.length>2?'みんな':'ふたり';$('both').hidden=KIDS.length<2;$('both').className=cur()==='b'?'on':'';$('both').textContent=cur()==='b'?all2+'一緒に記録中':all2+'一緒に記録する';
@@ -978,7 +978,7 @@ function planHelp(){const el=document.createElement('div');el.id='schelp';el.set
 <p><b>② あげる順番</b><br>上から順にくり返します。次にあげるものは、名前を押して選べます。「次まで」は、次の授乳までの時間です。</p>
 <p><b>③ 母乳もあげたら</b><br>ミルクのみの回に母乳もあげた時、次をどうするかを選びます。</p>
 <p>最後に「予定を保存する」を押してください。子どもごとに設定します。</p>
-<p><b>反映させたくない授乳</b><br>授乳の画面の「スケジュールに反映させない」にチェックします。声や文字で母乳のみを記録する時は、反映するか聞きます。</p>
+<p><b>反映させたくない授乳</b><br>授乳の画面の「スケジュールに反映させない」にチェックします。チェックした授乳は、次回の予定と、上の名前の欄（授乳からの時間・授乳の合計）に入りません。下の記録の一覧には残ります。声や文字で母乳のみを記録する時は、反映するか聞きます。</p>
 <p class="close">画面をタップすると閉じます</p></div>`;
  el.onclick=el.onkeydown=()=>el.remove();document.body.append(el);el.focus()}
 /* ボタンを押した時は、入力欄にカーソルが残っていても描き直す */
