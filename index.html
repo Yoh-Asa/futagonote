@@ -57,10 +57,28 @@ body.asking #toast{top:10px;bottom:auto!important;z-index:10000}
 #npask{position:fixed;inset:0;z-index:9998;background:#0009;display:flex;align-items:center;justify-content:center;padding:16px}#npask>div{background:var(--card,#fff);color:var(--ink,#222);border-radius:18px;padding:16px;width:100%;max-width:400px}#npask h3{margin:0 0 12px;font-size:18px}#npask button{width:100%;min-height:58px;font-size:18px;margin-top:8px}
 body #sheet #sameb,body #ssame button#sameb{background:#2f5d6b;color:#fff;box-shadow:none}#plan1>div.yk{display:block;grid-column:1/-1;text-align:center;font-size:15px;margin-top:2px}body .tiles button:nth-child(12):nth-child(n),#tiles button:nth-child(12){grid-column:span 12}#tiles button[data-t=yaku]:nth-child(12),.laygrid button[data-lay=yaku]:nth-child(12){grid-auto-flow:column;justify-content:center;align-items:center;align-content:center;column-gap:12px;min-height:56px;font-size:18px}body #due:not([hidden]){display:block;width:fit-content;margin:4px auto 8px;min-height:0;padding:4px 16px;border:2px solid #ffb3c4;border-radius:999px;background:#ffe3ea;color:#8a3b52;font-size:16px;text-align:center;box-shadow:0 0 0 0 rgba(255,179,196,.6);animation:duep 2.4s ease-in-out infinite}#due::before{content:"🎀 "}@keyframes duep{50%{transform:scale(1.06);box-shadow:0 0 0 5px rgba(255,179,196,.35)}}@media(prefers-reduced-motion:reduce){body #due:not([hidden]){animation:none}}.run .noplan{margin:8px 0 0;justify-content:center;border:0;border-radius:999px;background:var(--bg);font-weight:700}
 .hlneed{outline:4px solid var(--ld0)!important;outline-offset:2px;border-radius:18px;background-color:var(--ld1)!important}.hlmsg{margin:8px 0;color:var(--ld0);font-weight:900;font-size:17px;text-align:center}
+body .kid{opacity:1}
 </style></head><body><script>
 /* 古いiPhone用 */
 if(!Array.prototype.at)Object.defineProperty(Array.prototype,'at',{configurable:true,writable:true,value:function(i){i=Math.trunc(i)||0;return this[i<0?this.length+i:i]}});
 if(typeof structuredClone!=='function')globalThis.structuredClone=o=>o===undefined?o:JSON.parse(JSON.stringify(o));
+/* うまく動かない端末で、原因を画面に出す。古い端末でも読めるよう、古い書き方だけを使う */
+(function(){
+ if(typeof navigator==='undefined'||!window.addEventListener||!document.createElement)return;
+ var m=String(navigator.userAgent||'').match(/(?:iPhone OS|CPU OS) (\d+)[_.](\d+)/),old=!!m&&+m[1]<15,errs=[];
+ window.addEventListener('error',function(e){if(e&&e.message&&errs.length<3)errs.push(e.message+' ('+(e.lineno||0)+'行)')});
+ window.addEventListener('unhandledrejection',function(e){if(errs.length<3)errs.push(String(e&&e.reason&&e.reason.message||e&&e.reason))});
+ window.addEventListener('load',function(){setTimeout(function(){
+  var d=document.getElementById('date'),stuck=!!d&&!d.textContent&&errs.length>0;
+  if(!old&&!stuck)return;
+  var b=document.createElement('div'),p=document.createElement('p'),x=document.createElement('button');
+  b.style.cssText='position:fixed;left:8px;right:8px;top:8px;z-index:2147483647;background:#fff;color:#000;border:4px solid #d93025;border-radius:14px;padding:12px;font-size:15px;line-height:1.6;word-break:break-all';
+  p.style.cssText='margin:0 0 10px;white-space:pre-wrap';
+  p.textContent=(old?'このiPhoneはiOSが古いため、うまく動かないことがあります。\n「設定」→「一般」→「ソフトウェア・アップデート」で新しくしてください。':'この端末でうまく動いていません。この画面の写真を送ってください。')+'\n\niOS '+(m?m[1]+'.'+m[2]:'不明')+(errs.length?'\n'+errs.join('\n'):'');
+  x.textContent='閉じる';x.style.cssText='font-size:16px;padding:8px 24px;background:#eee;color:#000;border:1px solid #888;border-radius:8px';x.onclick=function(){b.parentNode.removeChild(b)};
+  b.appendChild(p);b.appendChild(x);document.body.appendChild(b)},4000)});
+})();
+</script><script>
 /* 記録の置き場所(Apps Script)との受け渡し。置き場所の番号は招待用URLの # の後ろにあり、ここには書かない */
 (function(){
 var KEYS=['key','gifts','growth','kids','cache','outbox','who','logs'];
@@ -519,7 +537,7 @@ g.FutagoParse={parse};if(typeof module!=='undefined')module.exports={parse};
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const NAME=window.NAME,KIDS=window.KIDS,MIN=6e4,DAY=864e5;
 const STOOLS=['普通便','軟便','下痢','硬便'],stoolOf=e=>STOOLS.includes(e.stool)?e.stool:STOOLS[0];
-const kcol=k=>`var(--k${Math.max(0,KIDS.indexOf(k))%6})`,cur=()=>who==='b'&&KIDS.length>1?'b':KIDS.includes(who)?who:KIDS[0];
+const kcol=k=>`var(--k${Math.max(0,KIDS.indexOf(k))%6})`,cur=()=>KIDS.length>1?'b':KIDS[0];
 const sv=b=>`<svg viewBox="0 0 40 40" aria-hidden="true">${b}</svg>`;
 const T={
 feed:['授乳',sv('<path d="M15 5h10v6H15z" fill="#e8a33d"/><path d="M17 2h6v4h-6z" fill="#f4c679"/><rect x="11" y="11" width="18" height="26" rx="7" fill="#fff" stroke="#8a7aa5" stroke-width="2"/><path d="M12 22h16v9a5 5 0 0 1-5 5h-6a5 5 0 0 1-5-5z" fill="#ffd98a"/><path d="M24 16h4M24 20h4" stroke="#8a7aa5" stroke-width="2"/>')],
@@ -734,7 +752,7 @@ function draw(){
  const D=L.filter(e=>e.start>=v&&e.start<end);
  $('kids').innerHTML=KIDS.map(k=>{const M=D.filter(e=>e.kid===k&&!e.noplan),f=L.filter(e=>e.kid===k&&e.type==='feed'&&(!e.noplan||e.live)).sort((x,y)=>y.start-x.start)[0],sum=(t,g)=>M.filter(e=>e.type===t).reduce((s,e)=>s+g(e),0);
   const bm=sum('feed',e=>{const[r,l]=br(e);return r+l+(e.n||0)});
-  return`<button class="kid ${cur()===k||cur()==='b'?'on':''}" style="background:${kcol(k)};--kc:${kcol(k)}" data-k="${k}" aria-pressed="${cur()===k||cur()==='b'}"><span class="n">${esc(NAME[k])}</span><small>${window.age?.(k)||""}</small><span class="ago">${!today?'':!f?'授乳の記録なし':f.live?'授乳中':'授乳から '+dur((now-f.start)/MIN)}</span><small>母乳 ${dur(bm)}<br>ミルク ${sum('feed',e=>e.milk||0)}ml<br>搾母乳 ${sum('feed',e=>e.pump||0)}ml<br>おむつ ${sum('diaper',()=>1)}回（うんち ${sum('diaper',e=>e.poo?1:0)}）</small></button>`}).join('');
+  return`<div class="kid" style="background:${kcol(k)};--kc:${kcol(k)}"><span class="n">${esc(NAME[k])}</span><small>${window.age?.(k)||""}</small><span class="ago">${!today?'':!f?'授乳の記録なし':f.live?'授乳中':'授乳から '+dur((now-f.start)/MIN)}</span><small>母乳 ${dur(bm)}<br>ミルク ${sum('feed',e=>e.milk||0)}ml<br>搾母乳 ${sum('feed',e=>e.pump||0)}ml<br>おむつ ${sum('diaper',()=>1)}回（うんち ${sum('diaper',e=>e.poo?1:0)}）</small></div>`}).join('');
  const all2=KIDS.length>2?'みんな':'ふたり';$('both').hidden=KIDS.length<2;$('both').className=cur()==='b'?'on':'';$('both').textContent=cur()==='b'?all2+'一緒に記録中':all2+'一緒に記録する';
  const R=L.filter(e=>e.live&&KIDS.includes(e.kid)).sort((x,y)=>x.kid<y.kid?-1:1);
  $('runs').innerHTML=R.map(e=>{const[r,l]=br(e),F=e.type==='feed';return`<div class="run" style="background:${kcol(e.kid)}"><div class="t"><span>${esc(NAME[e.kid])} ${T[e.type][0]}中<br><small>${hm(e.start)}から</small></span>${F?(e.side?'':'<b style="font-size:18px">一時停止中</b>'):`<b data-c="${e.id}"></b>`}</div>${F?`<label class="noplan"><input type="checkbox" data-np-id="${e.id}" ${e.noplan?'checked':''}>スケジュールに反映させない</label>`:''}<div class="bs">${F?`<button data-r="l" data-id="${e.id}" class="${e.side==='l'?'on':''}" aria-pressed="${e.side==='l'}">左<b class="sd" data-c="${e.id}" data-p="l"></b><small>${e.side==='l'?'押すと一時停止':'押すと計る'}</small></button><button data-r="r" data-id="${e.id}" class="${e.side==='r'?'on':''}" aria-pressed="${e.side==='r'}">右<b class="sd" data-c="${e.id}" data-p="r"></b><small>${e.side==='r'?'押すと一時停止':'押すと計る'}</small></button><button data-r="m" data-id="${e.id}">ミルクへ</button>`:''}<button data-r="x" data-id="${e.id}">おわり</button></div></div>`}).join('');
@@ -868,7 +886,7 @@ window.layOpen=()=>{layPick=null;layPage()};
 layTiles();
 $('tiles').onclick=e=>{const b=e.target.closest('[data-t]');if(b)b.dataset.t==='plan'?window.goTab('rest'):b.dataset.t==='weight'?window.goTab('menu'):b.dataset.t==='yaku'?window.yakuGo():form(b.dataset.t)};
 const setWho=k=>{who=k;try{localStorage.setItem('who',k)}catch{}draw()};
-$('kids').onclick=e=>{const b=e.target.closest('[data-k]');if(b)setWho(b.dataset.k)};
+
 $('both').onclick=()=>setWho('b');
 $('runs').onchange=e=>{const c=e.target.closest('[data-np-id]');if(!c)return;const x=logs().get(c.dataset.npId);if(x)commit([{...structuredClone(x),noplan:c.checked}],`${NAME[x.kid]} この授乳を予定に${c.checked?'反映させません':'反映します'}`)};
 $('runs').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;const x=logs().get(b.dataset.id),r=b.dataset.r;if(!x)return;
