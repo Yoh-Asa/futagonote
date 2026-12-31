@@ -55,6 +55,7 @@ body.asking #toast{top:10px;bottom:auto!important;z-index:10000}
 .noplan{display:flex;align-items:center;gap:10px;min-height:52px;margin:0 0 10px;padding:0 12px;border:2px solid #999;border-radius:14px;font-size:17px;font-weight:900}.noplan input{width:26px;height:26px;flex:none}
 #npask{position:fixed;inset:0;z-index:9998;background:#0009;display:flex;align-items:center;justify-content:center;padding:16px}#npask>div{background:var(--card,#fff);color:var(--ink,#222);border-radius:18px;padding:16px;width:100%;max-width:400px}#npask h3{margin:0 0 12px;font-size:18px}#npask button{width:100%;min-height:58px;font-size:18px;margin-top:8px}
 body #sheet #sameb,body #ssame button#sameb{background:#2f5d6b;color:#fff;box-shadow:none}#plan1>div.yk{display:block;grid-column:1/-1;text-align:center;font-size:15px;margin-top:2px}body .tiles button:nth-child(12):nth-child(n),#tiles button:nth-child(12){grid-column:span 12}#tiles button[data-t=yaku]:nth-child(12),.laygrid button[data-lay=yaku]:nth-child(12){grid-auto-flow:column;justify-content:center;align-items:center;align-content:center;column-gap:12px;min-height:56px;font-size:18px}body #due:not([hidden]){display:block;width:fit-content;margin:4px auto 8px;min-height:0;padding:4px 16px;border:2px solid #ffb3c4;border-radius:999px;background:#ffe3ea;color:#8a3b52;font-size:16px;text-align:center;box-shadow:0 0 0 0 rgba(255,179,196,.6);animation:duep 2.4s ease-in-out infinite}#due::before{content:"🎀 "}@keyframes duep{50%{transform:scale(1.06);box-shadow:0 0 0 5px rgba(255,179,196,.35)}}@media(prefers-reduced-motion:reduce){body #due:not([hidden]){animation:none}}.run .noplan{margin:8px 0 0;justify-content:center;border:0;border-radius:999px;background:var(--bg);font-weight:700}
+.hlneed{outline:4px solid light-dark(#d93025,#ff8a80)!important;outline-offset:2px;border-radius:18px;background-color:light-dark(#fdecea,#4a1f1c)!important}.hlmsg{margin:8px 0;color:light-dark(#d93025,#ff8a80);font-weight:900;font-size:17px;text-align:center}
 </style></head><body><script>
 /* 記録の置き場所(Apps Script)との受け渡し。置き場所の番号は招待用URLの # の後ろにあり、ここには書かない */
 (function(){
@@ -753,7 +754,7 @@ function tick(){for(const b of document.querySelectorAll('[data-c]')){const e=lo
 let F=null;
 function form(type,o={}){
  const ed=o.ids?o.ids.map(i=>structuredClone(logs().get(i))).filter(Boolean):null,e=ed?.[0];
- F={type,ed,milkOnly:o.milk,kids:ed?ed.map(x=>x.kid):o.kids||targets(),at:e?e.start:null,poo:!!e?.poo,stool:e?stoolOf(e):STOOLS[0]};
+ F={type,ed,milkOnly:o.milk,kids:ed?ed.map(x=>x.kid):o.kids||(KIDS.length>1?[]:targets()),at:e?e.start:null,poo:!!e?.poo,stool:e?stoolOf(e):STOOLS[0]};
  const now=Date.now(),step=(id,label,val,unit,s,m)=>`<div class="row"><label for="${id}">${label}</label><div class="step"><button data-s="${id}" data-v="-${s}">−${s}</button><input id="${id}" type="number" inputmode="decimal" min="0" step="${m||1}" value="${val}" aria-label="${label} ${unit}"><button data-s="${id}" data-v="${s}">＋${s}</button></div></div>`;
  const time=`<div class="row"><b>${type==='sleep'||type==='walk'||type==='feed'?'はじめた時刻':'時刻'}</b>${ed?'':`<div class="seg">${[0,10,20,30,60].map((m,i)=>`<button data-ago="${m}" class="${i?'':'on'}">${m?m+'分前':'いま'}</button>`).join('')}</div>`}<input class="in" style="margin-top:6px" id="at" type="datetime-local" aria-label="時刻" value="${loc(F.at??now)}"></div>`;
  const span=type==='sleep'||type==='walk',dflt=span&&!ed?`<div class="row big seg"><button data-go="1" style="background:var(--go);color:var(--goink)">いまから計る</button></div><p class="or">または、終わったあとに入れる</p>`:'';
@@ -771,12 +772,44 @@ function form(type,o={}){
  $('at')?.addEventListener('input',()=>{F.at=+new Date($('at').value)||null;$('sheet').querySelectorAll('[data-ago]').forEach(x=>x.classList.remove('on'))});
 }
 const shut=()=>{$('sheet').hidden=$('veil').hidden=true;F=null};
-function save(){const n=i=>Math.max(0,+$(i)?.value||0),d={},ty=F.type,at=F.at??Date.now();
- if(ty==='feed'){for(const k of F.milkOnly?['milk']:['r','l','milk','pump'])d[k]=n(k);if(!F.milkOnly&&!F.ed&&!(d.r+d.l+d.milk+d.pump))return toast('左・右の分か、ミルクの量を入れてください');
+/* 足りない欄を赤枠で知らせる。欄を触ると消える */
+function hlClear(el){el.classList.remove('hlneed');document.querySelectorAll('.hlmsg').forEach(m=>{if(m.hlFor===el)m.remove()})}
+window.hlNeed=(els,msg)=>{document.querySelectorAll('.hlneed').forEach(hlClear);document.querySelectorAll('.hlmsg').forEach(m=>m.remove());
+ els=[...new Set([...els].filter(Boolean))];if(!els.length)return;
+ els.forEach(x=>x.classList.add('hlneed'));
+ if(msg){const p=document.createElement('p');p.className='hlmsg';p.setAttribute('role','alert');p.textContent='▲ '+msg;p.hlFor=els[0];els[0].after(p)}
+ els[0].scrollIntoView({block:'center'})};
+for(const t of['click','input','change'])document.addEventListener(t,e=>{const x=e.target.closest?.('.hlneed');if(x)hlClear(x)},true);
+/* 健診・予防接種・ご祝儀・登録・体重・薬液の画面は、エラー文を見てその欄を囲む */
+function hlFind(id,m){
+ const q=s=>[...document.querySelectorAll(s)],blank=s=>q(s).filter(x=>!x.value.trim()),has=s=>m.includes(s);
+ if(id==='gerr')return has('誰から')?q('#gname'):has('金額か')?q('#gmoney,#gitem'):q('#gback');
+ if(id==='rerr')return has('読み仮名を')?q('#rbody input[id^=rk]').filter(x=>!/^[ぁ-ゖァ-ヶー\s]+$/.test(x.value)):has('全員分')?blank('#rbody input[id^=rn],#rbody input[id^=rb]'):has('先の日付')?q('#rbody input[id^=rb]'):has('同じ名前')?q('#rbody input[id^=rn]'):[];
+ if(id==='cerr'){
+  if(has('ワクチンの名前'))return blank('#vd,#vn');
+  if(has('項目名と値'))return q('#labs .lab').filter(r=>!r.querySelector('[data-l=n]').value.trim()!==!r.querySelector('[data-l=v]').value.trim());
+  if(has('測った日'))return q('#cd');
+  if(has('1つは'))return q('#cw,#ch,#cc,#cb');
+  if(has('体重'))return q('#cw');
+  if(has('数字を確認してください')&&!has('読み取')){const big={cw:40,ch:130,cc:70,cb:80},l=q('#cw,#ch,#cc,#cb').filter(x=>+x.value>big[x.id]);return l.length?l:q('#cw')}
+  if(has('チェックを入れて'))return q('#sbody .vrow .ok');
+  if(has('日付と名前'))return q('#sbody .vrow').filter(r=>r.querySelector('[type=checkbox]').checked).flatMap(r=>[...r.querySelectorAll('input:not([type=checkbox])')]).filter(x=>!x.value.trim());
+  return[]}
+ if(id==='merr')return has('測った日')?q('#md'):has('交換した時間')?q('#ya'):has('次の交換')?q('#yh'):has('体重')||has('数字')?q('#mw'):[];
+ if(id==='m_err')return has('名前')?q('#more [data-wk]').slice(0,1).map(b=>b.parentNode):has('時間')?q('#m_time'):has('内容')?q('#m_body'):[];
+ return[]}
+const hlWrap=x=>x.matches('input,select,textarea')?x.closest('.row')||x.closest('.step')||(x.parentNode.style.display==='flex'?x.parentNode:x):x;
+if(typeof MutationObserver==='function')new MutationObserver(list=>{for(const r of list){const el=r.target.nodeType===1?r.target:r.target.parentNode;
+ if(el&&/^(gerr|cerr|rerr|merr|m_err)$/.test(el.id)&&el.textContent){const l=hlFind(el.id,el.textContent);el.style.display=l.length?'none':'';if(l.length)window.hlNeed(l.map(hlWrap),el.textContent)}}
+}).observe(document.body,{childList:true,subtree:true,characterData:true});
+/* 記録の画面: 子どもが選ばれていなければ、名前の欄を囲む */
+const hlKid=()=>!F.kids.length&&(window.hlNeed([$('sheet').querySelector('[data-w]')?.parentNode],'どの子かを選んでください'),true);
+function save(){if(hlKid())return;const n=i=>Math.max(0,+$(i)?.value||0),d={},ty=F.type,at=F.at??Date.now();
+ if(ty==='feed'){for(const k of F.milkOnly?['milk']:['r','l','milk','pump'])d[k]=n(k);if(!F.milkOnly&&!F.ed&&!(d.r+d.l+d.milk+d.pump))return window.hlNeed([$('sheet').querySelector('.g2')],'分か量を、どれか入れてください');
   if(!F.milkOnly&&d.r+d.l)d.end=at+(d.r+d.l)*MIN}
- if(ty==='diaper'){d.poo=F.poo;if(F.poo)d.stool=F.stool}if(ty==='temp'){d.temp=n('temp');if(d.temp<30||d.temp>45)return toast('体温の数字を確認してください')}
- if($('tx')){d.text=$('tx').value.trim();if(!d.text&&ty==='memo')return toast('メモを書いてください')}
- if($('en')){d.end=+new Date($('en').value);if(d.end<at&&at-d.end<6e4)d.end=at;if(!(d.end>=at))return toast('おわった時刻が、はじめより前になっています')}
+ if(ty==='diaper'){d.poo=F.poo;if(F.poo)d.stool=F.stool}if(ty==='temp'){d.temp=n('temp');if(d.temp<30||d.temp>45)return window.hlNeed([$('temp').closest('.row')],'体温の数字を確認してください')}
+ if($('tx')){d.text=$('tx').value.trim();if(!d.text&&ty==='memo')return window.hlNeed([$('tx')],'メモを書いてください')}
+ if($('en')){d.end=+new Date($('en').value);if(d.end<at&&at-d.end<6e4)d.end=at;if(!(d.end>=at))return window.hlNeed([$('en').closest('.row')],'おわった時刻が、はじめより前になっています')}
  if($('noplan')&&($('noplan').checked||F.ed))d.noplan=$('noplan').checked;
  const out=F.ed?F.ed.map(e=>{const x={...e,...d,start:F.milkOnly?e.start:at};if(F.ed.length===1)x.kid=F.kids[0];if(ty==='feed'&&!F.milkOnly&&Math.round(e.r||0)===d.r&&Math.round(e.l||0)===d.l){x.r=e.r||0;x.l=e.l||0;x.end=e.end?e.end+at-e.start:null}return x}):F.kids.map(k=>({id:nid(),kid:k,type:ty,start:at,made:Date.now(),...d}));
  const ks=F.kids;shut();commit(out,`${nm(ks)} ${brief(out[0])} ${hm(out[0].start)}`)}
@@ -788,8 +821,8 @@ $('sheet').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const s
  else if(s.w){F.kids=s.w==='b'?[...KIDS]:[s.w];for(const x of b.parentNode.children)x.classList.toggle('on',x===b);drawSame()}
  else if(s.stool){F.stool=s.stool;if(!F.ed)return save();for(const x of b.parentNode.children)x.classList.toggle('on',x===b)}
  else if(s.poo){F.poo=s.poo==='1';$('stoolrow').hidden=!F.poo;for(const x of b.parentNode.children)x.classList.toggle('on',x===b)}
- else if(s.now){F.poo=s.now==='1';if(!F.poo)return save();b.parentNode.innerHTML=STOOLS.map(x=>`<button data-stool="${x}" style="background:var(--poo)">${x}</button>`).join('')}
- else if(s.go){const k=F.kids,t=F.type,np=!!$('noplan')?.checked;shut();start(k,t,s.go,Date.now(),np)}};
+ else if(s.now){if(hlKid())return;F.poo=s.now==='1';if(!F.poo)return save();b.parentNode.innerHTML=STOOLS.map(x=>`<button data-stool="${x}" style="background:var(--poo)">${x}</button>`).join('')}
+ else if(s.go){if(hlKid())return;const k=F.kids,t=F.type,np=!!$('noplan')?.checked;shut();start(k,t,s.go,Date.now(),np)}};
 $('veil').onclick=shut;document.addEventListener('keydown',e=>{if(e.key==='Escape')shut()});
 /* トップのボタン。上の段3つ(大きい)・中の段3つ・下の段4つ。順番はこの端末に覚える */
 const LAY_KEYS=['feed','diaper','sleep','temp','weight','med','plan','walk','food','bath','memo','yaku'];
@@ -1555,7 +1588,7 @@ window.goTab=goTab;
 /* 「めにゅー」の体重アイコンから開く手入力(保存先は健診の記録と同じ) */
 let mnKid=KIDS[0],mnDate='',mnMsg='';
 const mnFind=()=>{const L=window.growth.list().filter(g=>!g.vac&&g.kid===mnKid&&g.date===mnDate);return L.find(g=>g.weight)||L[0]};
-function weightPage(){mnDate=mnDate||ymd(new Date());const g=isG(mnKid,mnDate),old=mnFind();
+function weightPage(){mnDate=mnDate||ymd(new Date());const g=isG(mnKid||KIDS[0],mnDate),old=mnFind();
  const L=window.growth.list().filter(x=>!x.vac&&x.kid===mnKid&&x.weight).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,10);
  $('sbody').innerHTML=head('体重を入れる')+'<div class="seg" style="margin-bottom:10px">'+KIDS.map(k=>`<button type="button" data-mnkid="${k}" class="${k===mnKid?'on':''}" aria-pressed="${k===mnKid}">${esc(NAME[k])}</button>`).join('')+'</div>'+
  `<div class="row"><label for="md">測った日</label><input class="in" id="md" type="date" value="${esc(mnDate)}"></div>
@@ -1583,16 +1616,17 @@ function yakuClick(m){
 $('sbody').addEventListener('input',e=>{if(view==='menu'&&(e.target.id==='ya'||e.target.id==='yh'))ykShow()});
 function menuClick(b){const s=b.dataset;mnMsg='';
  if(s.mn&&s.mn[0]==='y')return yakuClick(s.mn);
- if(s.mnkid){mnKid=s.mnkid;return weightPage()}
+ if(s.mnkid){const typed=mnKid?'':$('mw').value;mnKid=s.mnkid;weightPage();if(typed)$('mw').value=typed;return}
  if(s.mn==='back'){dirty=false;return goTab('top')}
+ if(!mnKid)return window.hlNeed([$('sbody').querySelector('[data-mnkid]').parentNode],'どの子かを選んでください');
  const date=$('md').value,g=isG(mnKid,date),v=Number($('mw').value),kg=g?v/1000:v;
  const err=!date?'測った日を入れてください':!v?'体重を入れてください':kg<.3?(g?'体重は g で入れてください（例 3250）':'体重の数字を確認してください'):kg>40?(g?'数字を確認してください':'体重は kg で入れてください（5250g は 5.25）'):'';
  if(err){$('merr').textContent=err;return}
  mnDate=date;const old=mnFind();
  window.growth.put(old?{...old,weight:kg}:{id:Date.now().toString(36)+Math.random().toString(36).slice(2),kid:mnKid,date,weight:kg,height:0,head:0,chest:0});
- dirty=false;mnMsg=`${NAME[mnKid]}の体重を保存しました`;weightPage()}
+ dirty=false;mnMsg=`${NAME[mnKid]}の体重を保存しました`;if(KIDS.length>1)mnKid='';weightPage()}
 $('sbody').addEventListener('change',e=>{if(view==='menu'&&e.target.id==='md'&&e.target.value){mnDate=e.target.value;mnMsg='';weightPage()}});
-window.menuOpen=()=>{if(ykArg){ykId=ykArg.id;ykArg=null;return yakuPage()}mnMsg='';mnDate='';if(!KIDS.includes(mnKid))mnKid=KIDS[0];weightPage()};
+window.menuOpen=()=>{if(ykArg){ykId=ykArg.id;ykArg=null;return yakuPage()}mnMsg='';mnDate='';mnKid=KIDS.length>1?'':KIDS[0];weightPage()};
 
 nav.onclick=e=>{const b=e.target.closest('[data-v]');if(b)goTab(b.dataset.v)};
 /* きょうやったことの絞り込み(子ども・項目) */
